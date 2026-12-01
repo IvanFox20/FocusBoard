@@ -1,0 +1,618 @@
+# 🐳 Docker: инфраструктура FocusBoard
+
+Документ описывает локальную инфраструктуру проекта: MS SQL Server и Redis, запускаемые через Docker Compose. Здесь — всё, что нужно, чтобы поднять, остановить и починить контейнеры.
+
+## 📋 Содержание
+
+- [Что запускается](#что-запускается)
+- [Требования](#требования)
+- [Структура файлов](#структура-файлов)
+- [Первый запуск](#первый-запуск)
+- [Ежедневные команды](#ежедневные-команды)
+- [Подключение к сервисам](#подключение-к-сервисам)
+- [Строки подключения для приложения](#строки-подключения-для-приложения)
+- [Работа с томами и данными](#работа-с-томами-и-данными)
+- [Перенос данных из старого контейнера](#перенос-данных-из-старого-контейнера)
+- [Git Bash на Windows: MSYS_NO_PATHCONV](#git-bash-на-windows-msys_no_pathconv)
+- [Troubleshooting](#troubleshooting)
+- [Полезные ссылки](#полезные-ссылки)
+- [Чек-лист первого запуска](#чек-лист-первого-запуска)
+
+---
+
+## Что запускается
+
+| Сервис | Образ | Порт (host) | Назначение |
+|---|---|---|---|
+| `mssql` | `mcr.microsoft.com/mssql/server:2022-latest` | `1433` | База данных FocusBoard |
+| `redis` | `redis:7-alpine` | `6379` | L2-кэш для `HybridCache` |
+
+Оба контейнера работают в общей bridge-сети `focusboard-net` и видят друг друга по именам сервисов (`mssql`, `redis`). Приложение на хосте подключается через опубликованные порты на `localhost`.
+
+---
+
+## Требования
+
+- **Docker Desktop** для Windows (или Docker Engine + Compose plugin на Linux/macOS)
+- **≥ 4 GB RAM**, доступной Docker (MS SQL требует ≥ 2 GB)
+- **≥ 5 GB свободного места** на диске (образы + тома)
+- **Git Bash** (опционально, но команды в этом документе написаны под него)
+
+Проверить, что Docker работает:
+
+```bash
+docker version
+docker compose version
+```
+
+---
+
+## Структура файлов
+
+```
+FocusBoard/
+├── docker-compose.yaml     # описание сервисов
+├── .env                    # секреты (пароль SA) — НЕ коммитится в git
+├── .env.example            # шаблон переменных (коммитится)
+├── .gitignore              # должен содержать .env
+└── DOCKER.md               # этот файл
+```
+
+### `.env`
+
+Создайте файл `.env` в корне (рядом с `docker-compose.yaml`):
+
+```env
+MSSQL_SA_PASSWORD=YourStrong!Passw0rd
+```
+
+> **Требования к паролю MS SQL**: минимум 8 символов, заглавные и строчные буквы, цифры, специальные символы. Иначе контейнер упадёт при старте.
+
+**Обязательно** добавьте `.env` в `.gitignore`:
+
+```gitignore
+.env
+.env.*
+!.env.example
+```
+
+И создайте `.env.example` (коммитится) — шаблон без секретов:
+
+```env
+MSSQL_SA_PASSWORD=ChangeMe!123
+```
+
+### `docker-compose.yaml`
+
+```yaml
+name: focusboard
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: focusboard-mssql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+      MSSQL_PID: "developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    networks:
+      - focusboard-net
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -C || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: focusboard-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - focusboard-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  mssql-data:
+  redis-data:
+
+networks:
+  focusboard-net:
+    driver: bridge
+```
+
+**Пояснения:**
+
+| Элемент | Зачем |
+|---|---|
+| `name: focusboard` | Фиксирует имя проекта — тома и сеть будут с префиксом `focusboard_` |
+| `container_name` | Явное имя контейнера (иначе Compose сгенерирует `<project>-<service>-<n>`) |
+| `healthcheck` | Проверяет, что сервис готов. Без него `docker compose up` вернёт управление раньше, чем MS SQL начнёт принимать подключения |
+| `restart: unless-stopped` | Автозапуск после перезагрузки Docker, если контейнер не остановлен вручную |
+| `volumes: mssql-data:/var/opt/mssql` | Данные MS SQL сохраняются в именованном томе и переживают `down` |
+| `command: redis-server --appendonly yes` | Включает AOF-персистентность Redis (данные сохраняются на диск) |
+
+---
+
+## Первый запуск
+
+### 1. Создать `.env`
+
+```bash
+cp .env.example .env
+# отредактировать .env, задать реальный пароль
+```
+
+### 2. Запустить контейнеры
+
+```bash
+docker compose up -d
+```
+
+Флаг `-d` (detached) — контейнеры работают в фоне, терминал свободен.
+
+### 3. Дождаться `healthy`
+
+```bash
+docker compose ps
+```
+
+Первый запуск MS SQL занимает 20–60 секунд. Подождите, пока `STATUS` не станет `Up X seconds (healthy)` у обоих контейнеров.
+
+Если MS SQL так и не стал `healthy` — смотрите логи:
+
+```bash
+docker compose logs mssql --tail 50
+```
+
+### 4. Применить миграции
+
+Когда MS SQL готов, примените миграции EF Core (один раз, или после новых миграций):
+
+```bash
+cd FocusBoard.Server
+dotnet ef database update
+```
+
+Или, если в `Program.cs` есть `db.Database.Migrate()` в `if (IsDevelopment())`, миграции применятся автоматически при старте приложения.
+
+---
+
+## Ежедневные команды
+
+Все команды — **из папки с `docker-compose.yaml`** (`D:\FocusBoard`).
+
+### Запуск
+
+```bash
+docker compose up -d          # запустить всё в фоне
+docker compose up             # запустить и смотреть логи (Ctrl+C — остановить)
+docker compose start          # запустить уже созданные контейнеры (быстрее)
+```
+
+### Остановка
+
+```bash
+docker compose stop           # остановить контейнеры (данные сохраняются)
+docker compose down           # остановить + удалить контейнеры и сеть (тома сохраняются)
+docker compose down -v        # ⚠️ остановить + удалить контейнеры, сеть И ТОМА (данные пропадут)
+```
+
+### Проверка
+
+```bash
+docker compose ps             # статус сервисов
+docker compose logs mssql     # логи MS SQL (последние)
+docker compose logs -f redis  # логи Redis в реальном времени
+docker compose top            # процессы внутри контейнеров
+```
+
+### Перезапуск
+
+```bash
+docker compose restart mssql  # перезапустить только MS SQL
+docker compose restart        # перезапустить всё
+```
+
+### Обновление образов
+
+```bash
+docker compose pull           # скачать новые версии образов
+docker compose up -d          # пересоздать контейнеры с новыми образами
+```
+
+> ⚠️ Обновление MS SQL до новой мажорной версии может сломать данные в томе. Для production фиксируйте точный тег (`2022-CU14-ubuntu-22.04`) вместо `latest`.
+
+---
+
+## Подключение к сервисам
+
+### MS SQL Server
+
+| Параметр | Значение |
+|---|---|
+| Server | `localhost,1433` |
+| User | `sa` |
+| Password | из `.env` (`MSSQL_SA_PASSWORD`) |
+| Database | `FocusBoard` (после `dotnet ef database update`) |
+| Encrypt | `True` (или `Trust Server Certificate = True`) |
+
+**SSMS / Azure Data Studio**: «Trust server certificate» — включить.
+
+**Из `sqlcmd` в контейнере:**
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P "YourStrong!Passw0rd" -C \
+  -Q "SELECT name FROM sys.databases"
+```
+
+### Redis
+
+| Параметр | Значение |
+|---|---|
+| Host | `localhost` |
+| Port | `6379` |
+| Password | нет (в dev) |
+
+**Из `redis-cli` в контейнере:**
+
+```bash
+docker compose exec redis redis-cli ping
+# → PONG
+```
+
+**Из Redis Insight / Another Redis Desktop Manager**: host `localhost`, port `6379`.
+
+---
+
+## Строки подключения для приложения
+
+### Приложение на хосте (`dotnet run`)
+
+`appsettings.Development.json`:
+
+```json
+{
+  "ConnectionStrings": {
+    "DataBase": "Server=localhost,1433;Database=FocusBoard;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;",
+    "Redis": "localhost:6379"
+  }
+}
+```
+
+> **Безопасность**: не храните реальный пароль в `appsettings.Development.json` в git. Используйте **User Secrets**:
+>
+> ```bash
+> cd FocusBoard.Server
+> dotnet user-secrets init
+> dotnet user-secrets set "ConnectionStrings:DataBase" "Server=localhost,1433;Database=FocusBoard;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;"
+> dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379"
+> ```
+
+### Приложение в контейнере (на будущее)
+
+Когда упакуете ASP.NET Core в Docker, строки поменяются на **имена сервисов**:
+
+```json
+{
+  "ConnectionStrings": {
+    "DataBase": "Server=mssql,1433;Database=FocusBoard;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;",
+    "Redis": "redis:6379"
+  }
+}
+```
+
+Внутри `focusboard-net` DNS резолвит `mssql` и `redis` в IP соответствующих контейнеров.
+
+---
+
+## Работа с томами и данными
+
+### Список томов
+
+```bash
+docker volume ls
+docker volume ls --filter name=focusboard
+```
+
+### Информация о томе
+
+```bash
+docker volume inspect focusboard_mssql-data
+```
+
+Поле `Mountpoint` — путь к данным на хосте (внутри WSL2 на Windows).
+
+### Резервная копия БД (правильный способ)
+
+Через SQL-бэкап, а не копирование файлов (файлы `.mdf` в работе консистентно не скопируешь):
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P "YourStrong!Passw0rd" -C \
+  -Q "BACKUP DATABASE FocusBoard TO DISK = '/var/opt/mssql/backup/FocusBoard.bak' WITH FORMAT"
+
+# Скопировать .bak на хост
+MSYS_NO_PATHCONV=1 docker cp focusboard-mssql:/var/opt/mssql/backup/FocusBoard.bak ./backup/
+```
+
+### Восстановление
+
+```bash
+# Скопировать .bak в контейнер
+MSYS_NO_PATHCONV=1 docker cp ./backup/FocusBoard.bak focusboard-mssql:/var/opt/mssql/backup/
+
+# Выполнить RESTORE
+MSYS_NO_PATHCONV=1 docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P "YourStrong!Passw0rd" -C \
+  -Q "RESTORE DATABASE FocusBoard FROM DISK = '/var/opt/mssql/backup/FocusBoard.bak' WITH REPLACE"
+```
+
+### Полная очистка
+
+```bash
+docker compose down -v        # удалить контейнеры, сеть, тома
+docker compose up -d          # создать заново (чистые MS SQL и Redis)
+cd FocusBoard.Server
+dotnet ef database update     # применить миграции
+```
+
+⚠️ **`down -v` удаляет данные безвозвратно.** Используйте только если уверены, что БД можно пересоздать с нуля.
+
+---
+
+## Перенос данных из старого контейнера
+
+Если у вас был старый контейнер MS SQL (созданный вручную через `docker run`, без `-v`), данные лежат в **writable layer** этого контейнера. Перенос в новый именованный том:
+
+### 1. Убедиться, что старый контейнер остановлен
+
+```bash
+docker ps -a --filter name=<old_container>
+docker stop <old_container>
+```
+
+### 2. Проверить, где данные
+
+```bash
+docker inspect <old_container> --format='{{json .Mounts}}'
+```
+
+- Если массив **пустой** `[]` — данные в writable layer контейнера (см. шаг 3а).
+- Если есть элемент с `"Destination": "/var/opt/mssql"` — данные в томе (см. шаг 3б).
+
+### 3а. Данные в writable layer
+
+```bash
+# 1. Создать временную папку на хосте
+mkdir -p /tmp/mssql-migration
+
+# 2. Скопировать данные из контейнера на хост
+MSYS_NO_PATHCONV=1 docker cp <old_container>:/var/opt/mssql/. /tmp/mssql-migration/
+
+# 3. Создать именованный том и временный контейнер с ним
+docker volume create focusboard_mssql-data
+docker run -d --name tmp-restore -v focusboard_mssql-data:/var/opt/mssql alpine sleep 3600
+
+# 4. Скопировать данные с хоста в том
+MSYS_NO_PATHCONV=1 docker cp /tmp/mssql-migration/. tmp-restore:/var/opt/mssql/
+
+# 5. Проверить структуру
+MSYS_NO_PATHCONV=1 docker run --rm -v focusboard_mssql-data:/data alpine ls -la /data
+# Должны быть: data, log, secrets, backup (в корне, БЕЗ лишней вложенной папки)
+
+# 6. Исправить права (важно! иначе PAL initialization failed)
+MSYS_NO_PATHCONV=1 docker run --rm -v focusboard_mssql-data:/data alpine chown -R 10001:0 /data
+
+# 7. Удалить повреждённый instance_id (пересоздастся при старте)
+MSYS_NO_PATHCONV=1 docker run --rm -v focusboard_mssql-data:/data alpine rm -f /data/.system/instance_id
+
+# 8. Удалить временные контейнеры
+docker rm -f tmp-restore <old_container>
+rm -rf /tmp/mssql-migration
+
+# 9. Запустить compose
+docker compose up -d
+```
+
+### 3б. Данные в именованном томе
+
+Если старый контейнер использовал именованный том, просто переименуйте его или укажите в `docker-compose.yaml`:
+
+```yaml
+volumes:
+  mssql-data:
+    external: true
+    name: <old_volume_name>
+```
+
+---
+
+## Git Bash на Windows: MSYS_NO_PATHCONV
+
+**Проблема**: Git Bash автоматически преобразует Unix-пути (начинающиеся с `/`) в Windows-пути (`C:/Program Files/Git/...`), даже когда они передаются **внутрь контейнера**. Это ломает команды `docker run`, `docker exec`, `docker cp`.
+
+**Пример**:
+
+```bash
+docker run --rm alpine ls /data     # ❌ уйдёт в контейнер как C:/Program Files/Git/data
+```
+
+**Решение** — префикс `MSYS_NO_PATHCONV=1`:
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm alpine ls /data     # ✅ уйдёт как /data
+```
+
+Или используйте `//` вместо `/` для путей внутри контейнера:
+
+```bash
+docker run --rm alpine ls //data     # ✅
+```
+
+**Правило**: любая команда Docker, где есть путь `/...` (в `-v`, `docker cp`, `docker exec`, `docker run`), в Git Bash требует `MSYS_NO_PATHCONV=1`.
+
+**Альтернатива**: используйте PowerShell вместо Git Bash — там этой проблемы нет.
+
+---
+
+## Troubleshooting
+
+### Контейнер `mssql` сразу падает
+
+```bash
+docker compose logs mssql --tail 100
+```
+
+| Ошибка в логах | Причина | Решение |
+|---|---|---|
+| `Login failed for sa` | Пароль в `.env` не совпадает с тем, что в томе | См. раздел «Смена пароля SA» ниже |
+| `Your master database file is owned by root` / `PAL initialization failed. Error: 101` | Файлы в томе принадлежат `root`, а MS SQL запускается от `mssql` (UID 10001) | `chown -R 10001:0` (см. шаг 6 выше) |
+| `The data directory is not compatible with this version` | Версия MS SQL новее, чем писала данные | Использовать тот же тег образа, что раньше |
+| `Port is already allocated` | Порт 1433 занят (например, локальным MS SQL) | Остановить локальный MS SQL или изменить порт в `docker-compose.yaml` |
+| `ACCEPT_EULA` not set | Нет `ACCEPT_EULA=Y` | Добавить в `environment` |
+
+### `PalInstanceId: Unable to open instance id file for write`
+
+Следствие ошибки прав. Лечится:
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm -v focusboard_mssql-data:/data alpine chown -R 10001:0 /data
+MSYS_NO_PATHCONV=1 docker run --rm -v focusboard_mssql-data:/data alpine rm -f /data/.system/instance_id
+docker compose restart mssql
+```
+
+### Смена пароля SA
+
+Переменная `MSSQL_SA_PASSWORD` применяется **только при первом создании** БД. Если БД уже есть — `.env` на пароль не влияет.
+
+**Если помните текущий пароль:**
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P "<old_password>" -C \
+  -Q "ALTER LOGIN sa WITH PASSWORD='<new_password>'"
+```
+
+Затем обновите `.env` и `dotnet user-secrets`.
+
+**Если не помните текущий пароль, данные не критичны:**
+
+```bash
+docker compose down -v
+docker compose up -d
+cd FocusBoard.Server && dotnet ef database update
+```
+
+**Если не помните пароль, данные критичны**: запустить MS SQL в однопользовательском режиме, сбросить через `ALTER LOGIN` — сложный сценарий, см. официальную документацию Microsoft.
+
+### Redis не отвечает
+
+```bash
+docker compose logs redis --tail 50
+docker compose exec redis redis-cli ping
+```
+
+Если `PONG` — Redis работает. Если контейнер `Exited` — смотрите логи.
+
+### `Exited (255)` при старте
+
+Это общий код ошибки (приложение упало). Всегда смотрите логи:
+
+```bash
+docker compose logs <service> --tail 100
+```
+
+### Docker не видит контейнеры, созданные ранее
+
+Проверьте Docker context:
+
+```bash
+docker context ls
+docker context use desktop-linux   # для Docker Desktop на Windows
+```
+
+Docker Desktop создаёт свой context (`desktop-linux`), а CLI в Git Bash может использовать `default` (пустой движок). Если `docker ps -a` пусто, а Docker Desktop показывает контейнеры — переключите context.
+
+### `copying between containers is not supported`
+
+`docker cp` не умеет копировать напрямую «контейнер → контейнер». Всегда через хост:
+
+```bash
+docker cp <src>:/path/. /tmp/dump/        # контейнер → хост
+docker cp /tmp/dump/. <dst>:/path/        # хост → контейнер
+rm -rf /tmp/dump/
+```
+
+### `ls: C:/Program Files/Git/...: No such file or directory`
+
+Git Bash конвертировал путь. См. раздел [MSYS_NO_PATHCONV](#git-bash-на-windows-msys_no_pathconv).
+
+### Контейнер `healthy`, но приложение не подключается
+
+1. Проверьте порт: `netstat -ano | findstr :1433` — должен слушать `0.0.0.0:1433`.
+2. Проверьте строку подключения — `localhost,1433`, не `mssql:1433` (приложение на хосте).
+3. Проверьте firewall Windows — иногда блокирует localhost-порты.
+
+### Свободное место на диске
+
+```bash
+docker system df
+```
+
+Если Docker занимает много — очистите:
+
+```bash
+docker system prune                    # удалить неиспользуемые контейнеры/образы/сети
+docker system prune -a                 # + все образы без контейнеров
+docker volume prune                    # ⚠️ удалить все неиспользуемые тома
+```
+
+---
+
+## Полезные ссылки
+
+- [Docker Compose file reference](https://docs.docker.com/compose/compose-file/)
+- [MS SQL Server on Linux — official image](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-docker-container-deployment)
+- [MS SQL Server non-root containers](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-docker-container-security#run-as-non-root)
+- [Redis official image](https://hub.docker.com/_/redis)
+- [Git Bash MSYS_NO_PATHCONV](https://stackoverflow.com/questions/50608301/docker-mounted-volume-with-msys-no-pathconv)
+
+---
+
+## Чек-лист первого запуска
+
+- [ ] Docker Desktop запущен (`docker version` отвечает)
+- [ ] `.env` создан, `MSSQL_SA_PASSWORD` задан и соответствует политике сложности
+- [ ] `.env` в `.gitignore`
+- [ ] `docker compose up -d` выполнен без ошибок
+- [ ] `docker compose ps` показывает оба сервиса `(healthy)`
+- [ ] `dotnet ef database update` применил миграции
+- [ ] `sqlcmd -Q "SELECT name FROM sys.databases"` показывает `FocusBoard`
+- [ ] `redis-cli ping` возвращает `PONG`
+- [ ] Приложение (`dotnet run`) подключается к `localhost,1433` и `localhost:6379`
+
+Если все пункты выполнены — инфраструктура готова к работе.
+
+---
+
+**Последнее обновление**: 2026-12-01

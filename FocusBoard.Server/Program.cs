@@ -30,15 +30,25 @@ builder.Services.AddDbContext<AppDbContext>(options =>
             errorNumbersToAdd: null)));
 
 // ============================================================
-// 2. Инфраструктура: кэш (L1 in-memory + L2 Redis, если настроен)
+// 2. Инфраструктура: кэш
+//    L1 — in-memory (автоматически)
+//    L2 — Redis через IDistributedCache
 // ============================================================
 
+// 2.1. Redis как IDistributedCache (L2)
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration.GetConnectionString("Redis");
+    options.InstanceName = "FocusBoard:";   // префикс для всех ключей в Redis
+});
+
+// 2.2. HybridCache — использует IDistributedCache как L2 автоматически
 builder.Services.AddHybridCache(options =>
 {
     options.DefaultEntryOptions = new HybridCacheEntryOptions
     {
-        Expiration = TimeSpan.FromMinutes(5),          // абсолютный TTL в L2
-        LocalCacheExpiration = TimeSpan.FromMinutes(1) // TTL в L1
+        Expiration = TimeSpan.FromMinutes(5),           // TTL в L2 (Redis)
+        LocalCacheExpiration = TimeSpan.FromMinutes(1) // TTL в L1 (in-memory)
     };
 });
 

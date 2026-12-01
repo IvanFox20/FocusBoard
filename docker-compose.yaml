@@ -1,0 +1,45 @@
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: focusboard-mssql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}" # Пароль берётся из .env
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql # Сохраняет все данные, включая системные БД
+    networks:
+      - focusboard-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -C || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: focusboard-redis
+    command: redis-server --appendonly yes # Включает AOF-персистентность[reference:1]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data # Сохраняет данные Redis между перезапусками[reference:2]
+    networks:
+      - focusboard-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  mssql-data:
+  redis-data:
+
+networks:
+  focusboard-net:
+    driver: bridge
