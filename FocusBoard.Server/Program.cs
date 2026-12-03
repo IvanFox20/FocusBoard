@@ -5,6 +5,14 @@ using FocusBoard.Server.Features.Projects.CreateProject;
 using FocusBoard.Server.Features.Projects.DeleteProject;
 using FocusBoard.Server.Features.Projects.GetProjects;
 using FocusBoard.Server.Features.Projects.UpdateProject;
+using FocusBoard.Server.Features.Sessions;
+using FocusBoard.Server.Features.Sessions.CompleteSession;
+using FocusBoard.Server.Features.Sessions.GetActiveSession;
+using FocusBoard.Server.Features.Sessions.InterruptSession;
+using FocusBoard.Server.Features.Sessions.StartSession;
+using FocusBoard.Server.Features.Settings;
+using FocusBoard.Server.Features.Settings.GetSettings;
+using FocusBoard.Server.Features.Settings.UpdateSettings;
 using FocusBoard.Server.Features.Tasks;
 using FocusBoard.Server.Features.Tasks.CreateTask;
 using FocusBoard.Server.Features.Tasks.DeleteTask;
@@ -61,6 +69,16 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTyp
 // ============================================================
 // 4. Хендлеры — явная регистрация по слайсам
 // ============================================================
+
+// Sessions
+builder.Services.AddScoped<StartSessionHandler>();
+builder.Services.AddScoped<CompleteSessionHandler>();
+builder.Services.AddScoped<InterruptSessionHandler>();
+builder.Services.AddScoped<GetActiveSessionHandler>();
+
+// Settings
+builder.Services.AddScoped<GetSettingsHandler>();
+builder.Services.AddScoped<UpdateSettingsHandler>();
 
 // Projects
 builder.Services.AddScoped<CreateProjectHandler>();
@@ -182,5 +200,7 @@ app.UseCors(DevCorsPolicy);
 
 app.MapProjectsEndpoints();
 app.MapTasksEndpoints();
+app.MapSettingsEndpoints();
+app.MapSessionsEndpoints();
 
 app.Run();

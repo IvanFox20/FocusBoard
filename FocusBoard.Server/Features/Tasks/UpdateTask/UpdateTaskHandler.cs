@@ -15,7 +15,7 @@ namespace FocusBoard.Server.Features.Tasks.UpdateTask
             task.Title = request.Title.Trim();
             task.Description = request.Description?.Trim();
             task.Priority = request.Priority;
-            task.EstimatePomodoros = request.EstimatePomodoros;
+            task.EstimateMinutes = request.EstimateMinutes;
             task.SortOrder = request.SortOrder;
 
             // Смена статуса — пока в хендлере; позже переедет в task.Complete() / task.Reopen()
@@ -37,7 +37,7 @@ namespace FocusBoard.Server.Features.Tasks.UpdateTask
 
             return new TaskItemDto(
                 task.Id, task.Title, task.Description, task.Priority,
-                task.Status, task.EstimatePomodoros, task.SortOrder, task.ProjectId);
+                task.Status, task.EstimateMinutes, task.SortOrder, task.ProjectId);
         }
     }
 }

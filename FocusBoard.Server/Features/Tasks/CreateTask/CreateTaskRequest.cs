@@ -6,6 +6,6 @@ namespace FocusBoard.Server.Features.Tasks.CreateTask
     string Title,
     string? Description,
     TaskItemPriority Priority,
-    int? EstimatePomodoros,
+    int? EstimateMinutes,
     int ProjectId);
 }

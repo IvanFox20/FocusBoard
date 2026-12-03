@@ -51,7 +51,7 @@ public class UpdateTaskHandlerTests : IDisposable
         Assert.Equal("Новое описание", result.Description);
         Assert.Equal(TaskItemPriority.High, result.Priority);
         Assert.Equal(TaskItemStatus.InProgress, result.Status);
-        Assert.Equal(5, result.EstimatePomodoros);
+        Assert.Equal(5, result.EstimateMinutes);
         Assert.Equal(10, result.SortOrder);
 
         // Дополнительно проверяем БД — что действительно сохранилось

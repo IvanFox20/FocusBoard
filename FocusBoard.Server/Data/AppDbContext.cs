@@ -7,6 +7,8 @@ namespace FocusBoard.Server.Data
     {
         public DbSet<Project> Projects => Set<Project>();
         public DbSet<TaskItem> Tasks => Set<TaskItem>();
+        public DbSet<PomodoroSession> PomodoroSessions => Set<PomodoroSession>();
+        public DbSet<UserSettings> UserSettings => Set<UserSettings>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

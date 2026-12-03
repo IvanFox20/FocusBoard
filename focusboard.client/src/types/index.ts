@@ -61,7 +61,7 @@ export interface CreateTaskRequest {
   title: string
   description?: string | null
   priority: TaskItemPriority
-  estimatePomodoros?: number | null
+  estimateMinutes?: number | null
   projectId: number
 }
 
@@ -70,7 +70,7 @@ export interface UpdateTaskRequest {
   description?: string | null
   priority: TaskItemPriority
   status: TaskItemStatus
-  estimatePomodoros?: number | null
+  estimateMinutes?: number | null
   sortOrder: number
 }
 
@@ -85,7 +85,7 @@ export interface TaskItemDto {
   description: string | null
   priority: TaskItemPriority
   status: TaskItemStatus
-  estimatePomodoros: number | null
+  estimateMinutes: number | null
   sortOrder: number
   projectId: number
 }

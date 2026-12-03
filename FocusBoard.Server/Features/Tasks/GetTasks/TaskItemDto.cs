@@ -8,7 +8,9 @@ namespace FocusBoard.Server.Features.Tasks.GetTasks
     string? Description,
     TaskItemPriority Priority,
     TaskItemStatus Status,
-    int? EstimatePomodoros,
-    int SortOrder,
+    int? EstimateMinutes,
+	int TrackedMinutes, 
+	int CompletedSessionsCount,  
+	int SortOrder,
     int ProjectId);
 }

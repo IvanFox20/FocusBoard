@@ -10,9 +10,9 @@ namespace FocusBoard.Server.Features.Tasks.UpdateTask
             RuleFor(x => x.Description).MaximumLength(2000);
             RuleFor(x => x.Priority).IsInEnum();
             RuleFor(x => x.Status).IsInEnum();
-            RuleFor(x => x.EstimatePomodoros)
+            RuleFor(x => x.EstimateMinutes)
                 .GreaterThan(0)
-                .When(x => x.EstimatePomodoros.HasValue);
+                .When(x => x.EstimateMinutes.HasValue);
             RuleFor(x => x.SortOrder).GreaterThanOrEqualTo(0);
         }
     }

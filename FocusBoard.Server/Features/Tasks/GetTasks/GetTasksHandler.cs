@@ -1,34 +1,50 @@
 ﻿using FocusBoard.Server.Common;
 using FocusBoard.Server.Data;
-using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.EntityFrameworkCore;
 using FocusBoard.Server.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 
-namespace FocusBoard.Server.Features.Tasks.GetTasks
+namespace FocusBoard.Server.Features.Tasks.GetTasks;
+
+public class GetTasksHandler(AppDbContext db, HybridCache cache)
 {
-    public class GetTasksHandler(AppDbContext db, HybridCache cache)
+    public async Task<List<TaskItemDto>> Handle(
+        GetTasksRequest request, CancellationToken ct)
     {
-        public async Task<List<TaskItemDto>> Handle(GetTasksRequest request, CancellationToken ct)
+        var cacheKey = CacheKeys.Tasks(request.ProjectId, request.Status);
+
+        return await cache.GetOrCreateAsync(cacheKey, async token =>
         {
-            var cacheKey = CacheKeys.Tasks(request.ProjectId, request.Status);
+            var query = db.Tasks.AsNoTracking();
 
-            return await cache.GetOrCreateAsync(cacheKey, async token =>
-            {
-                var query = db.Tasks.AsNoTracking();
+            if (request.ProjectId.HasValue)
+                query = query.Where(t => t.ProjectId == request.ProjectId.Value);
+            if (request.Status.HasValue)
+                query = query.Where(t => t.Status == request.Status.Value);
 
-                if (request.ProjectId.HasValue)
-                    query = query.Where(t => t.ProjectId == request.ProjectId.Value);
-                if (request.Status.HasValue)
-                    query = query.Where(t => t.Status == request.Status.Value);
-
-                return await query
-                    .OrderBy(t => t.SortOrder)
-                    .ThenByDescending(t => t.CreatedAt)
-                    .Select(t => new TaskItemDto(
-                        t.Id, t.Title, t.Description, t.Priority,
-                        t.Status, t.EstimatePomodoros, t.SortOrder, t.ProjectId))
-                    .ToListAsync(token);
-            }, cancellationToken: ct);
-        }
+            return await query
+                .OrderBy(t => t.SortOrder)
+                .ThenByDescending(t => t.CreatedAt)
+                .Select(t => new TaskItemDto(
+                    t.Id,
+                    t.Title,
+                    t.Description,
+                    t.Priority,
+                    t.Status,
+                    t.EstimateMinutes,
+                    // Сумма фактических секунд завершённых Focus-сессий / 60
+                    t.PomodoroSessions
+                        .Where(s => s.Mode == SessionMode.Focus
+                                    && s.Status == SessionStatus.Completed
+                                    && s.ActualDurationSeconds != null)
+                        .Sum(s => (int?)s.ActualDurationSeconds ?? 0) / 60,
+                    // Количество завершённых Focus-сессий
+                    t.PomodoroSessions
+                        .Count(s => s.Mode == SessionMode.Focus
+                                    && s.Status == SessionStatus.Completed),
+                    t.SortOrder,
+                    t.ProjectId))
+                .ToListAsync(token);
+        }, cancellationToken: ct);
     }
 }

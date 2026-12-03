@@ -1,0 +1,9 @@
+﻿namespace FocusBoard.Server.Features.Settings.UpdateSettings;
+
+public record UpdateSettingsRequest(
+    int FocusDurationMinutes,
+    int ShortBreakMinutes,
+    int LongBreakMinutes,
+    int SessionsBeforeLongBreak,
+    bool AutoStartBreak,
+    bool AutoStartNextFocus);

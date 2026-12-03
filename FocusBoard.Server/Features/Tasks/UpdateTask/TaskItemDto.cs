@@ -8,7 +8,7 @@ namespace FocusBoard.Server.Features.Tasks.UpdateTask
     string? Description,
     TaskItemPriority Priority,
     TaskItemStatus Status,
-    int? EstimatePomodoros,
+    int? EstimateMinutes,
     int SortOrder,
     int ProjectId);
 }

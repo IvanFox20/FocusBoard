@@ -61,7 +61,7 @@ export const useTasksStore = defineStore('tasks', () => {
       description: task.description,
       priority: task.priority,
       status: newStatus,
-      estimatePomodoros: task.estimatePomodoros,
+      estimateMinutes: task.estimateMinutes,
       sortOrder: task.sortOrder,
     })
   }

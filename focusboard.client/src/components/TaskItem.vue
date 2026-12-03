@@ -27,8 +27,8 @@ const emit = defineEmits<{
           {{ PRIORITY_LABELS[task.priority] }}
         </span>
         <span class="status-label">{{ STATUS_LABELS[task.status] }}</span>
-        <span v-if="task.estimatePomodoros" class="estimate">
-          🍅 {{ task.estimatePomodoros }}
+        <span v-if="task.estimateMinutes" class="estimate">
+          🍅 {{ task.estimateMinutes }}
         </span>
       </div>
     </div>

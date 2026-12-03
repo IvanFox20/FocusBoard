@@ -22,7 +22,7 @@ namespace FocusBoard.Server.Features.Tasks.CreateTask
                 Title = request.Title.Trim(),
                 Description = request.Description?.Trim(),
                 Priority = request.Priority,
-                EstimatePomodoros = request.EstimatePomodoros,
+                EstimateMinutes = request.EstimateMinutes,
                 ProjectId = request.ProjectId,
                 SortOrder = maxSort + 1
             };
@@ -34,7 +34,7 @@ namespace FocusBoard.Server.Features.Tasks.CreateTask
 
             return new TaskItemDto(
                 task.Id, task.Title, task.Description, task.Priority,
-                task.Status, task.EstimatePomodoros, task.SortOrder, task.ProjectId);
+                task.Status, task.EstimateMinutes, task.SortOrder, task.ProjectId);
         }
 
         private static async Task InvalidateCache(

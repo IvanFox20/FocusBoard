@@ -22,6 +22,50 @@ namespace FocusBoard.Server.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("FocusBoard.Server.Domain.PomodoroSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ActualDurationSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("PlannedDurationSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("TaskItemId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TaskItemId", "Status", "Mode");
+
+                    b.ToTable("PomodoroSessions", (string)null);
+                });
+
             modelBuilder.Entity("FocusBoard.Server.Domain.Project", b =>
                 {
                     b.Property<int>("Id")
@@ -66,7 +110,7 @@ namespace FocusBoard.Server.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
-                    b.Property<int?>("EstimatePomodoros")
+                    b.Property<int?>("EstimateMinutes")
                         .HasColumnType("int");
 
                     b.Property<string>("Priority")
@@ -99,6 +143,52 @@ namespace FocusBoard.Server.Migrations
                     b.ToTable("Tasks", (string)null);
                 });
 
+            modelBuilder.Entity("FocusBoard.Server.Domain.UserSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AutoStartBreak")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AutoStartNextFocus")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("FocusDurationMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(25);
+
+                    b.Property<int>("LongBreakMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(15);
+
+                    b.Property<int>("SessionsBeforeLongBreak")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(4);
+
+                    b.Property<int>("ShortBreakMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UserSettings", (string)null);
+                });
+
+            modelBuilder.Entity("FocusBoard.Server.Domain.PomodoroSession", b =>
+                {
+                    b.HasOne("FocusBoard.Server.Domain.TaskItem", "TaskItem")
+                        .WithMany("PomodoroSessions")
+                        .HasForeignKey("TaskItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("TaskItem");
+                });
+
             modelBuilder.Entity("FocusBoard.Server.Domain.TaskItem", b =>
                 {
                     b.HasOne("FocusBoard.Server.Domain.Project", "Project")
@@ -113,6 +203,11 @@ namespace FocusBoard.Server.Migrations
             modelBuilder.Entity("FocusBoard.Server.Domain.Project", b =>
                 {
                     b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("FocusBoard.Server.Domain.TaskItem", b =>
+                {
+                    b.Navigation("PomodoroSessions");
                 });
 #pragma warning restore 612, 618
         }

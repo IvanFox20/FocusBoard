@@ -36,7 +36,7 @@ public class CreateTaskValidatorTests
 
         var result = _validator.TestValidate(request);
 
-        result.ShouldHaveValidationErrorFor(x => x.EstimatePomodoros);
+        result.ShouldHaveValidationErrorFor(x => x.EstimateMinutes);
     }
 
     [Fact]

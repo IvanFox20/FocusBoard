@@ -48,7 +48,7 @@ public class CreateTaskHandlerTests : IDisposable
         Assert.NotNull(dto);
         Assert.Equal(TaskItemStatus.Todo, dto.Status);
         Assert.Equal(TaskItemPriority.High, dto.Priority);
-        Assert.Equal(3, dto.EstimatePomodoros);
+        Assert.Equal(3, dto.EstimateMinutes);
     }
 
     [Fact]

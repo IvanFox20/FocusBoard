@@ -17,7 +17,7 @@ const emit = defineEmits<{
 const title = ref(props.initial?.title ?? '')
 const description = ref(props.initial?.description ?? '')
 const priority = ref<TaskItemPriority>(props.initial?.priority ?? 'Medium')
-const estimate = ref<number | '' | null>(props.initial?.estimatePomodoros ?? null)
+const estimate = ref<number | '' | null>(props.initial?.estimateMinutes ?? null)
 const localError = ref<string | null>(null)
 
 watch(
@@ -26,7 +26,7 @@ watch(
       title.value = val?.title ?? ''
       description.value = val?.description ?? ''
       priority.value = val?.priority ?? 'Medium'
-      estimate.value = val?.estimatePomodoros ?? null
+      estimate.value = val?.estimateMinutes ?? null
     },
 )
 
@@ -49,7 +49,7 @@ function handleSubmit() {
       title: title.value.trim(),
       description: description.value.trim() || null,
       priority: priority.value,
-      estimatePomodoros: estimateValue,
+      estimateMinutes: estimateValue,
       projectId: props.projectId,
     })
 }
