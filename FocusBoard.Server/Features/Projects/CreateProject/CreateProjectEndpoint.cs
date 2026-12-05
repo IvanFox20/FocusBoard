@@ -20,7 +20,8 @@ namespace FocusBoard.Server.Features.Projects.CreateProject
                 return Results.Created($"/api/projects/{dto.Id}", dto);
             })
             .WithName("CreateProject")
-            .WithTags("Projects");
+            .WithTags("Projects")
+            .WithGroupName("Projects");
 
             return app;
         }

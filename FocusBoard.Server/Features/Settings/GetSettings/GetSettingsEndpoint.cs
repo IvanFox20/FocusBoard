@@ -12,7 +12,9 @@ public static class GetSettingsEndpoint
             return Results.Ok(dto);
         })
         .WithName("GetSettings")
-        .WithTags("Settings");
+        .WithTags("Settings")
+        .WithGroupName("Settings");
+
 
         return app;
     }

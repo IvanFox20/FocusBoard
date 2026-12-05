@@ -1,14 +1,15 @@
 ﻿using FocusBoard.Server.Domain;
 
-namespace FocusBoard.Server.Features.Tasks.CreateTask
-{
-    public record TaskItemDto(
+namespace FocusBoard.Server.Features.Tasks.CreateTask;
+
+public record TaskItemDto(
     int Id,
     string Title,
     string? Description,
     TaskItemPriority Priority,
     TaskItemStatus Status,
     int? EstimateMinutes,
+    int TrackedSeconds,
+    int CompletedSessionsCount,
     int SortOrder,
     int ProjectId);
-}

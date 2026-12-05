@@ -13,7 +13,8 @@ public static class CompleteSessionEndpoint
             return dto is null ? Results.NotFound() : Results.Ok(dto);
         })
         .WithName("CompleteSession")
-        .WithTags("Sessions");
+        .WithTags("Sessions")
+        .WithGroupName("Sessions");
 
         return app;
     }

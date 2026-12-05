@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import type { CreateTaskRequest, TaskItemDto, TaskItemPriority } from '@/types'
+import type {
+    TaskFormPayload,
+    TaskItemDto,
+    TaskItemPriority,
+} from '@/types'
 import { PRIORITY_LABELS, TASK_ITEM_PRIORITIES } from '@/types'
 
 const props = defineProps<{
     initial?: TaskItemDto
-    projectId: number
     busy?: boolean
+    submitLabel?: string
 }>()
 
 const emit = defineEmits<{
-    submit: [payload: CreateTaskRequest]
+    submit: [payload: TaskFormPayload]
     cancel: []
 }>()
 
 const title = ref(props.initial?.title ?? '')
 const description = ref(props.initial?.description ?? '')
 const priority = ref<TaskItemPriority>(props.initial?.priority ?? 'Medium')
-const estimate = ref<number | '' | null>(props.initial?.estimateMinutes ?? null)
+const estimate = ref<number | '' | null>(
+    props.initial?.estimateMinutes ?? null,
+)
 const localError = ref<string | null>(null)
 
 watch(
@@ -32,10 +38,12 @@ watch(
 
 function handleSubmit() {
     localError.value = null
+
     if (!title.value.trim()) {
       localError.value = 'Название обязательно'
       return
     }
+
     let estimateValue: number | null = null
     if (estimate.value !== '' && estimate.value !== null) {
       const num = Number(estimate.value)
@@ -45,12 +53,12 @@ function handleSubmit() {
       }
       estimateValue = num
     }
+
     emit('submit', {
       title: title.value.trim(),
       description: description.value.trim() || null,
       priority: priority.value,
       estimateMinutes: estimateValue,
-      projectId: props.projectId,
     })
 }
 </script>
@@ -81,25 +89,28 @@ function handleSubmit() {
     <div class="row">
       <div class="field">
         <label for="task-priority">Приоритет</label>
-        <select id="task-priority" name="priority" v-model="priority" :disabled="busy">
+        <select id="task-priority"
+                name="priority"
+                v-model="priority"
+                :disabled="busy">
           <option v-for="p in TASK_ITEM_PRIORITIES" :key="p" :value="p">
             {{ PRIORITY_LABELS[p] }}
           </option>
         </select>
       </div>
       <div class="field">
-        <label for="task-estimate">Оценка (помидоры)</label>
+        <label for="task-estimate">Оценка (минуты)</label>
         <input id="task-estimate"
                name="estimate"
                v-model.number="estimate"
                type="number"
                min="1"
-               placeholder="🍅"
+               placeholder="например, 100"
                :disabled="busy" />
       </div>
       <div class="field actions">
         <button type="submit" :disabled="busy">
-          {{ busy ? '...' : 'Добавить' }}
+          {{ busy ? '...' : (submitLabel ?? 'Сохранить') }}
         </button>
         <button type="button" :disabled="busy" @click="emit('cancel')">
           Отмена
@@ -121,7 +132,6 @@ function handleSubmit() {
     border: 1px solid #e2e8f0;
     border-radius: 8px;
     margin-bottom: 1.5rem;
-    /* Страница всегда в светлой теме */
     color-scheme: only light;
   }
 
@@ -147,7 +157,6 @@ function handleSubmit() {
       letter-spacing: 0.05em;
     }
 
-    /* Жёсткие стили для всех полей ввода */
     .field input,
     .field select {
       width: 100%;
@@ -157,7 +166,6 @@ function handleSubmit() {
       font-size: 0.875rem;
       font-family: inherit;
       min-width: 0;
-      /* Побеждаем тёмную тему браузера и любые переопределения */
       color: #1e293b !important;
       background-color: #ffffff !important;
       -webkit-text-fill-color: #1e293b !important;

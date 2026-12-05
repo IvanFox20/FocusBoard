@@ -17,8 +17,9 @@ namespace FocusBoard.Server.Features.Tasks.GetTasks
                 return Results.Ok(tasks);
             })
             .WithName("GetTasks")
-            .WithTags("Tasks");
-
+            .WithTags("Tasks")
+            .WithGroupName("Tasks");
+            
             return app;
         }
     }

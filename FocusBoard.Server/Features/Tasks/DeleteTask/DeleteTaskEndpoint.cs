@@ -13,7 +13,8 @@
                 return deleted ? Results.NoContent() : Results.NotFound();
             })
             .WithName("DeleteTask")
-            .WithTags("Tasks");
+            .WithTags("Tasks")
+            .WithGroupName("Tasks");
 
             return app;
         }

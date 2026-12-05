@@ -13,7 +13,8 @@ public static class InterruptSessionEndpoint
             return dto is null ? Results.NotFound() : Results.Ok(dto);
         })
         .WithName("InterruptSession")
-        .WithTags("Sessions");
+        .WithTags("Sessions")
+        .WithGroupName("Sessions");
 
         return app;
     }

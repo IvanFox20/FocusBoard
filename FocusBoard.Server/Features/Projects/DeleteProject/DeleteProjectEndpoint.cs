@@ -13,7 +13,8 @@
                 return deleted ? Results.NoContent() : Results.NotFound();
             })
             .WithName("DeleteProject")
-            .WithTags("Projects");
+            .WithTags("Projects")
+            .WithGroupName("Projects");
 
             return app;
         }

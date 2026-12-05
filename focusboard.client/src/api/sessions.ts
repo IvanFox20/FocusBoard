@@ -1,0 +1,29 @@
+import { api } from './client'
+import type {
+  ActiveSessionDto,
+  SessionDto,
+  StartSessionRequest,
+} from '@/types'
+
+export const sessionsApi = {
+  getActive: async (): Promise<ActiveSessionDto | null> => {
+    const res = await api.get<ActiveSessionDto>('/sessions/active')
+    if (res.status === 204) return null
+    return res.data
+  },
+
+  start: async (payload: StartSessionRequest): Promise<SessionDto> => {
+    const { data } = await api.post<SessionDto>('/sessions/start', payload)
+    return data
+  },
+
+  complete: async (id: number): Promise<SessionDto> => {
+    const { data } = await api.post<SessionDto>(`/sessions/${id}/complete`)
+    return data
+  },
+
+  interrupt: async (id: number): Promise<SessionDto> => {
+    const { data } = await api.post<SessionDto>(`/sessions/${id}/interrupt`)
+    return data
+  },
+}

@@ -12,7 +12,8 @@
                 return Results.Ok(projects);
             })
             .WithName("GetProjects")
-            .WithTags("Projects");
+            .WithTags("Projects")
+            .WithGroupName("Projects");
 
             return app;
         }

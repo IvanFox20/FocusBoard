@@ -86,6 +86,78 @@ export interface TaskItemDto {
   priority: TaskItemPriority
   status: TaskItemStatus
   estimateMinutes: number | null
+  trackedSeconds: number           
+  completedSessionsCount: number
   sortOrder: number
   projectId: number
+}
+
+export interface TaskFormPayload {
+  title: string
+  description: string | null
+  priority: TaskItemPriority
+  estimateMinutes: number | null
+}
+
+// ============================================================
+// Sessions & Settings
+// ============================================================
+
+export type SessionMode = 'Focus' | 'ShortBreak' | 'LongBreak'
+export type SessionStatus = 'Running' | 'Completed' | 'Interrupted'
+
+export const SESSION_MODE_LABELS: Record<SessionMode, string> = {
+  Focus: 'Фокус',
+  ShortBreak: 'Короткий перерыв',
+  LongBreak: 'Длинный перерыв',
+}
+
+export const SESSION_MODE_ICONS: Record<SessionMode, string> = {
+  Focus: '🍅',
+  ShortBreak: '☕',
+  LongBreak: '🌴',
+}
+
+export interface SettingsDto {
+  focusDurationMinutes: number
+  shortBreakMinutes: number
+  longBreakMinutes: number
+  sessionsBeforeLongBreak: number
+  autoStartBreak: boolean
+  autoStartNextFocus: boolean
+}
+
+export interface UpdateSettingsRequest {
+  focusDurationMinutes: number
+  shortBreakMinutes: number
+  longBreakMinutes: number
+  sessionsBeforeLongBreak: number
+  autoStartBreak: boolean
+  autoStartNextFocus: boolean
+}
+
+export interface SessionDto {
+  id: number
+  taskItemId: number | null
+  mode: SessionMode
+  status: SessionStatus
+  startedAt: string
+  endedAt: string | null
+  plannedDurationSeconds: number
+  actualDurationSeconds: number | null
+}
+
+export interface ActiveSessionDto {
+  id: number
+  taskItemId: number | null
+  mode: SessionMode
+  startedAt: string
+  plannedDurationSeconds: number
+  remainingSeconds: number
+  elapsedSeconds: number
+}
+
+export interface StartSessionRequest {
+  taskItemId: number | null
+  mode: SessionMode
 }

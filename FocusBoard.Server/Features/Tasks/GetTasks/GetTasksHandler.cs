@@ -32,13 +32,11 @@ public class GetTasksHandler(AppDbContext db, HybridCache cache)
                     t.Priority,
                     t.Status,
                     t.EstimateMinutes,
-                    // Сумма фактических секунд завершённых Focus-сессий / 60
                     t.PomodoroSessions
                         .Where(s => s.Mode == SessionMode.Focus
-                                    && s.Status == SessionStatus.Completed
+                                    && s.Status != SessionStatus.Running
                                     && s.ActualDurationSeconds != null)
-                        .Sum(s => (int?)s.ActualDurationSeconds ?? 0) / 60,
-                    // Количество завершённых Focus-сессий
+                        .Sum(s => (int?)s.ActualDurationSeconds ?? 0),
                     t.PomodoroSessions
                         .Count(s => s.Mode == SessionMode.Focus
                                     && s.Status == SessionStatus.Completed),

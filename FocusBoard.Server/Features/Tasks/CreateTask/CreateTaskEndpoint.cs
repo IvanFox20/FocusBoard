@@ -22,7 +22,8 @@ namespace FocusBoard.Server.Features.Tasks.CreateTask
                     : Results.Created($"/api/tasks/{dto.Id}", dto);
             })
             .WithName("CreateTask")
-            .WithTags("Tasks");
+            .WithTags("Tasks")
+            .WithGroupName("Tasks");
 
             return app;
         }

@@ -2,16 +2,24 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
+import { useSessionsStore } from '@/stores/sessions'
 import TaskForm from '@/components/TaskForm.vue'
 import TaskItem from '@/components/TaskItem.vue'
-import type { CreateTaskRequest, TaskItemDto, TaskItemStatus } from '@/types'
+import PomodoroTimer from '@/components/PomodoroTimer.vue'
+import type {
+    TaskFormPayload,
+    TaskItemDto,
+    TaskItemStatus,
+} from '@/types'
 import { STATUS_LABELS, TASK_STATUSES } from '@/types'
 
 const projectsStore = useProjectsStore()
 const tasksStore = useTasksStore()
+const sessionsStore = useSessionsStore()
 
 const selectedProjectId = ref<number | null>(null)
 const showCreateForm = ref(false)
+const editingId = ref<number | null>(null)
 const busy = ref(false)
 
 const currentProject = computed(
@@ -26,6 +34,8 @@ onMounted(async () => {
 
 watch(selectedProjectId, async (id) => {
     if (id === null) return
+    editingId.value = null
+    showCreateForm.value = false
     tasksStore.setFilters(id, tasksStore.filterStatus)
     await tasksStore.fetchAll()
 })
@@ -39,12 +49,35 @@ watch(
     },
 )
 
-async function handleCreate(payload: CreateTaskRequest) {
+async function handleCreate(payload: TaskFormPayload) {
+    if (!currentProject.value) return
     busy.value = true
     try {
-      await tasksStore.create(payload)
+      await tasksStore.create({
+        ...payload,
+        projectId: currentProject.value.id,
+      })
       showCreateForm.value = false
       await projectsStore.fetchAll()
+    } catch (e) {
+      alert((e as Error).message)
+    } finally {
+      busy.value = false
+    }
+}
+
+async function handleUpdate(taskId: number, payload: TaskFormPayload) {
+    const task = tasksStore.items.find((t) => t.id === taskId)
+    if (!task) return
+
+    busy.value = true
+    try {
+      await tasksStore.update(taskId, {
+        ...payload,
+        status: task.status,
+        sortOrder: task.sortOrder,
+      })
+      editingId.value = null
     } catch (e) {
       alert((e as Error).message)
     } finally {
@@ -66,6 +99,39 @@ async function handleDelete(id: number) {
     try {
       await tasksStore.remove(id)
       await projectsStore.fetchAll()
+    } catch (e) {
+      alert((e as Error).message)
+    }
+}
+
+async function handleFocus(task: TaskItemDto) {
+    if (sessionsStore.isRunning) {
+      if (!confirm('Уже идёт сессия. Прервать и начать новую?')) return
+      await sessionsStore.interrupt()
+    }
+    try {
+      await sessionsStore.start(task.id, 'Focus')
+    } catch (e) {
+      alert((e as Error).message)
+    }
+}
+
+async function handleStartFocusNoTask() {
+    if (sessionsStore.isRunning) return
+    try {
+      await sessionsStore.start(null, 'Focus')
+    } catch (e) {
+      alert((e as Error).message)
+    }
+}
+
+async function handleStartBreak(mode: 'ShortBreak' | 'LongBreak') {
+    if (sessionsStore.isRunning) {
+      if (!confirm('Уже идёт сессия. Прервать и начать перерыв?')) return
+      await sessionsStore.interrupt()
+    }
+    try {
+      await sessionsStore.start(null, mode)
     } catch (e) {
       alert((e as Error).message)
     }
@@ -99,6 +165,8 @@ function handleStatusFilterChange(e: Event) {
 
     <section class="content">
       <template v-if="currentProject">
+        <PomodoroTimer />
+
         <header>
           <h1>{{ currentProject.name }}</h1>
           <div class="filters">
@@ -109,32 +177,66 @@ function handleStatusFilterChange(e: Event) {
                 {{ STATUS_LABELS[s] }}
               </option>
             </select>
+
+            <template v-if="!sessionsStore.isRunning">
+              <button class="secondary"
+                      :disabled="busy || sessionsStore.starting"
+                      @click="handleStartFocusNoTask">
+                ▶ Фокус
+              </button>
+              <button class="break-short"
+                      :disabled="busy || sessionsStore.starting"
+                      @click="handleStartBreak('ShortBreak')">
+                ☕ Короткий перерыв
+              </button>
+              <button class="break-long"
+                      :disabled="busy || sessionsStore.starting"
+                      @click="handleStartBreak('LongBreak')">
+                🌴 Длинный перерыв
+              </button>
+            </template>
+
             <button class="primary"
                     :disabled="busy"
-                    @click="showCreateForm = !showCreateForm">
+                    @click="
+                showCreateForm = !showCreateForm;
+                editingId = null
+              ">
               {{ showCreateForm ? 'Отмена' : '+ Задача' }}
             </button>
           </div>
         </header>
 
         <TaskForm v-if="showCreateForm"
-                  :project-id="currentProject.id"
+                  submit-label="Добавить"
                   :busy="busy"
                   @submit="handleCreate"
                   @cancel="showCreateForm = false" />
 
         <p v-if="tasksStore.loading" class="status">Загрузка…</p>
-        <p v-else-if="tasksStore.error" class="status error">{{ tasksStore.error }}</p>
+        <p v-else-if="tasksStore.error" class="status error">
+          {{ tasksStore.error }}
+        </p>
         <p v-else-if="tasksStore.items.length === 0" class="status">
           Нет задач под текущим фильтром.
         </p>
 
         <ul v-else class="task-list">
-          <TaskItem v-for="task in tasksStore.items"
-                    :key="task.id"
-                    :task="task"
-                    @toggle="handleToggle(task)"
-                    @delete="handleDelete(task.id)" />
+          <template v-for="task in tasksStore.items" :key="task.id">
+            <li v-if="editingId === task.id" class="task-edit-row">
+              <TaskForm :initial="task"
+                        submit-label="Сохранить"
+                        :busy="busy"
+                        @submit="(p) => handleUpdate(task.id, p)"
+                        @cancel="editingId = null" />
+            </li>
+            <TaskItem v-else
+                      :task="task"
+                      @toggle="handleToggle(task)"
+                      @delete="handleDelete(task.id)"
+                      @focus="handleFocus(task)"
+                      @edit="editingId = task.id" />
+          </template>
         </ul>
       </template>
 
@@ -290,11 +392,77 @@ function handleStatusFilterChange(e: Event) {
       color: #dc2626;
     }
 
+  .task-edit-row {
+    padding: 0.5rem 0;
+    list-style: none;
+  }
+
   .task-list {
     list-style: none;
     padding: 0;
     margin: 0;
   }
+
+  /* Кнопки перерыва */
+  .secondary {
+    padding: 0.5rem 0.875rem;
+    border: 1px solid #16a34a;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #16a34a;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-family: inherit;
+  }
+
+    .secondary:hover:not(:disabled) {
+      background: #f0fdf4;
+    }
+
+    .secondary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+  .break-short {
+    padding: 0.5rem 0.875rem;
+    border: 1px solid #10b981;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #10b981;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-family: inherit;
+  }
+
+    .break-short:hover:not(:disabled) {
+      background: #f0fdf4;
+    }
+
+    .break-short:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+  .break-long {
+    padding: 0.5rem 0.875rem;
+    border: 1px solid #3b82f6;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #3b82f6;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-family: inherit;
+  }
+
+    .break-long:hover:not(:disabled) {
+      background: #eff6ff;
+    }
+
+    .break-long:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
 
   @media (max-width: 768px) {
     .tasks-layout {

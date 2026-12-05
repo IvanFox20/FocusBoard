@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import MiniTimer from '@/components/MiniTimer.vue'
 </script>
 
 <template>
   <nav class="app-nav">
     <RouterLink to="/tasks" class="brand">FocusBoard</RouterLink>
-    <div class="links">
-      <RouterLink to="/tasks">Задачи</RouterLink>
-      <RouterLink to="/projects">Проекты</RouterLink>
+    <div class="nav-right">
+      <MiniTimer />
+      <div class="links">
+        <RouterLink to="/tasks">Задачи</RouterLink>
+        <RouterLink to="/projects">Проекты</RouterLink>
+        <RouterLink to="/settings">Настройки</RouterLink>
+      </div>
     </div>
   </nav>
 </template>
@@ -29,9 +34,15 @@ import { RouterLink } from 'vue-router'
     text-decoration: none;
   }
 
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
   .links {
     display: flex;
-    gap: 1rem;
+    gap: 0.75rem;
   }
 
     .links a {
@@ -39,6 +50,7 @@ import { RouterLink } from 'vue-router'
       text-decoration: none;
       padding: 0.25rem 0.5rem;
       border-radius: 4px;
+      font-size: 0.875rem;
     }
 
       .links a:hover {
@@ -49,4 +61,11 @@ import { RouterLink } from 'vue-router'
         background: #334155;
         color: #fff;
       }
+
+  @media (max-width: 700px) {
+    .links a {
+      font-size: 0.8125rem;
+      padding: 0.25rem 0.375rem;
+    }
+  }
 </style>

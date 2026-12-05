@@ -20,7 +20,8 @@ public static class UpdateSettingsEndpoint
             return Results.Ok(dto);
         })
         .WithName("UpdateSettings")
-        .WithTags("Settings");
+        .WithTags("Settings")
+        .WithGroupName("Settings");
 
         return app;
     }

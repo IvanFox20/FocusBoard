@@ -1,6 +1,18 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import { RouterView } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
+import { useSettingsStore } from '@/stores/settings'
+import { useSessionsStore } from '@/stores/sessions'
+
+onMounted(async () => {
+    const settingsStore = useSettingsStore()
+    const sessionsStore = useSessionsStore()
+    await Promise.all([
+      settingsStore.fetch().catch(() => {}),
+      sessionsStore.fetchActive().catch(() => {}),
+    ])
+})
 </script>
 
 <template>

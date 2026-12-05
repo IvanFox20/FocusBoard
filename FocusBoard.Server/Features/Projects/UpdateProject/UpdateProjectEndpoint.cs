@@ -21,7 +21,8 @@ namespace FocusBoard.Server.Features.Projects.UpdateProject
                 return dto is null ? Results.NotFound() : Results.Ok(dto);
             })
             .WithName("UpdateProject")
-            .WithTags("Projects");
+            .WithTags("Projects")
+            .WithGroupName("Projects");
 
             return app;
         }

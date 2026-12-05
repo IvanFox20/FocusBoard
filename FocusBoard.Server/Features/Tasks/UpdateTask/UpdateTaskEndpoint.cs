@@ -21,7 +21,8 @@ namespace FocusBoard.Server.Features.Tasks.UpdateTask
                 return dto is null ? Results.NotFound() : Results.Ok(dto);
             })
             .WithName("UpdateTask")
-            .WithTags("Tasks");
+            .WithTags("Tasks")
+            .WithGroupName("Tasks");
 
             return app;
         }

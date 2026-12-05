@@ -34,7 +34,10 @@ namespace FocusBoard.Server.Features.Tasks.CreateTask
 
             return new TaskItemDto(
                 task.Id, task.Title, task.Description, task.Priority,
-                task.Status, task.EstimateMinutes, task.SortOrder, task.ProjectId);
+                task.Status, task.EstimateMinutes,
+                TrackedSeconds: 0,
+                CompletedSessionsCount: 0,
+                task.SortOrder, task.ProjectId);
         }
 
         private static async Task InvalidateCache(

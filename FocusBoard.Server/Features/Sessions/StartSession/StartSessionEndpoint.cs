@@ -28,7 +28,8 @@ public static class StartSessionEndpoint
             return Results.Created($"/api/sessions/{dto.Id}", dto);
         })
         .WithName("StartSession")
-        .WithTags("Sessions");
+        .WithTags("Sessions")
+        .WithGroupName("Sessions");
 
         return app;
     }

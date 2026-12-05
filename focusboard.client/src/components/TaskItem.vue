@@ -3,13 +3,23 @@ import type { TaskItemDto } from '@/types'
 import { PRIORITY_LABELS, STATUS_LABELS } from '@/types'
 
 defineProps<{
-  task: TaskItemDto
+    task: TaskItemDto
 }>()
 
 const emit = defineEmits<{
-  toggle: []
-  delete: []
+    toggle: []
+    delete: []
+    focus: []
+    edit: []
 }>()
+
+function formatTracked(seconds: number | undefined | null): string {
+    if (!seconds || seconds <= 0) return '0 мин'
+    if (seconds < 60) return `${seconds} сек`
+    const m = Math.floor(seconds / 60)
+    const s = seconds % 60
+    return s === 0 ? `${m} мин` : `${m} мин ${s} сек`
+}
 </script>
 
 <template>
@@ -27,12 +37,30 @@ const emit = defineEmits<{
           {{ PRIORITY_LABELS[task.priority] }}
         </span>
         <span class="status-label">{{ STATUS_LABELS[task.status] }}</span>
-        <span v-if="task.estimateMinutes" class="estimate">
-          🍅 {{ task.estimateMinutes }}
+        <span v-if="
+              Number.isFinite(task.trackedSeconds) &&
+              (task.trackedSeconds>
+          0 || task.estimateMinutes)
+          "
+          class="tracked"
+          :title="`Отслежено: ${formatTracked(task.trackedSeconds)}, оценка: ${task.estimateMinutes ?? '—'} мин`"
+          >
+          ⏱ {{ formatTracked(task.trackedSeconds) }}
+          <template v-if="task.estimateMinutes">
+            / {{ task.estimateMinutes }} мин
+          </template>
         </span>
       </div>
     </div>
-    <button class="delete" title="Удалить" @click="emit('delete')">🗑️</button>
+    <div class="actions">
+      <button class="focus-btn" title="Запустить фокус" @click="emit('focus')">
+        ▶
+      </button>
+      <button class="edit-btn" title="Редактировать" @click="emit('edit')">
+        ✏️
+      </button>
+      <button class="delete" title="Удалить" @click="emit('delete')">🗑️</button>
+    </div>
   </li>
 </template>
 
@@ -81,6 +109,7 @@ const emit = defineEmits<{
     margin-top: 0.375rem;
     font-size: 0.75rem;
     flex-wrap: wrap;
+    align-items: center;
   }
 
   .priority {
@@ -112,17 +141,57 @@ const emit = defineEmits<{
     color: #64748b;
   }
 
+  .actions {
+    display: flex;
+    gap: 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .focus-btn {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #16a34a;
+    cursor: pointer;
+    font-size: 0.875rem;
+    border-radius: 4px;
+  }
+
+    .focus-btn:hover {
+      background: #f0fdf4;
+      border-color: #16a34a;
+    }
+
   .delete {
     padding: 0.25rem 0.5rem;
     border: none;
     background: transparent;
     cursor: pointer;
     font-size: 1rem;
-    flex-shrink: 0;
   }
 
-    .delete:hover {
-      background: #f1f5f9;
-      border-radius: 4px;
+  .tracked {
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .delete:hover {
+    background: #f1f5f9;
+    border-radius: 4px;
+  }
+
+  .edit-btn {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #6366f1;
+    cursor: pointer;
+    font-size: 0.875rem;
+    border-radius: 4px;
+  }
+
+    .edit-btn:hover {
+      background: #eef2ff;
+      border-color: #6366f1;
     }
 </style>

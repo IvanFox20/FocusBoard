@@ -12,7 +12,8 @@ public static class GetActiveSessionEndpoint
             return dto is null ? Results.NoContent() : Results.Ok(dto);
         })
         .WithName("GetActiveSession")
-        .WithTags("Sessions");
+        .WithTags("Sessions")
+        .WithGroupName("Sessions");
 
         return app;
     }
