@@ -29,7 +29,8 @@ public static class StartSessionEndpoint
         })
         .WithName("StartSession")
         .WithTags("Sessions")
-        .WithGroupName("Sessions");
+        .WithGroupName("Sessions")
+        .RequireRateLimiting("sessions");
 
         return app;
     }

@@ -47,6 +47,10 @@ export const useSessionsStore = defineStore('sessions', () => {
 
   const isRunning = computed(() => active.value !== null)
 
+  const isBusy = computed(
+  () => finishing.value || skipping.value || pausing.value || starting.value,
+)
+
   function startTicking() {
     stopTicking()
     intervalId = setInterval(() => {
@@ -190,20 +194,28 @@ export const useSessionsStore = defineStore('sessions', () => {
     await finishSession('interrupt')
   }
 
+  const skipping = ref(false)
+  const cooldownUntil = ref(0)
+
   async function skip() {
-    if (!active.value || finishing.value) return
+    if (!active.value || finishing.value || skipping.value) return
+    if (Date.now() < cooldownUntil.value) return   
+
+    skipping.value = true
     const skipped = { ...active.value }
-    finishing.value = true
     stopTicking()
     try {
       await sessionsApi.skip(skipped.id)
-    } catch (e) {
+    }
+    catch (e) {
       console.error('Failed to skip session:', e)
-      finishing.value = false
+      skipping.value = false
       return
-    } finally {
+    }
+    finally {
       active.value = null
-      finishing.value = false
+      skipping.value = false
+      cooldownUntil.value = Date.now() + 1500   
     }
 
     const tasksStore = useTasksStore()
@@ -280,6 +292,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     remaining,
     progress,
     isRunning,
+    isBusy,
     isPaused,
     starting,
     finishing,
@@ -290,6 +303,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     pause,
     resume,
     interrupt,
+    skipping,
     skip,
     finishSession,
     resetFocusCount,

@@ -14,7 +14,8 @@ public static class SkipSessionEndpoint
         })
         .WithName("SkipSession")
         .WithTags("Sessions")
-        .WithGroupName("Sessions");
+        .WithGroupName("Sessions")
+        .RequireRateLimiting("sessions");
 
         return app;
     }

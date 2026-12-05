@@ -14,7 +14,8 @@ public static class InterruptSessionEndpoint
         })
         .WithName("InterruptSession")
         .WithTags("Sessions")
-        .WithGroupName("Sessions");
+        .WithGroupName("Sessions")
+        .RequireRateLimiting("sessions");
 
         return app;
     }

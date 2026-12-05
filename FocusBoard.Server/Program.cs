@@ -21,6 +21,7 @@ using FocusBoard.Server.Features.Tasks.CreateTask;
 using FocusBoard.Server.Features.Tasks.DeleteTask;
 using FocusBoard.Server.Features.Tasks.GetTasks;
 using FocusBoard.Server.Features.Tasks.UpdateTask;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.OpenApi;
@@ -163,7 +164,27 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddFixedWindowLimiter("sessions", opt =>
+    {
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.PermitLimit = 30;     // 30 запросов в минуту на IP
+        opt.QueueLimit = 0;
+    });
+
+    options.OnRejected = async (context, ct) =>
+    {
+        context.HttpContext.Response.StatusCode = 429;
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            error = "Слишком много запросов. Подождите минуту."
+        }, ct);
+    };
+});
+
 var app = builder.Build();
+app.UseRateLimiter();
 
 // Временный блок для разработки: применяет неприменённые миграции при старте
 if (app.Environment.IsDevelopment())

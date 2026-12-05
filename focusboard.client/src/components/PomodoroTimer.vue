@@ -53,24 +53,24 @@ const counterLabel = computed(
     <div class="controls">
       <button v-if="!sessionsStore.isPaused"
               class="pause-button"
-              :disabled="sessionsStore.pausing"
+              :disabled="sessionsStore.isBusy"
               @click="sessionsStore.pause()">
         ⏸ {{ sessionsStore.pausing ? '...' : 'Пауза' }}
       </button>
       <button v-else
               class="resume-button"
-              :disabled="sessionsStore.pausing"
+              :disabled="sessionsStore.isBusy"
               @click="sessionsStore.resume()">
         ▶ {{ sessionsStore.pausing ? '...' : 'Продолжить' }}
       </button>
       <button class="skip-button"
-              :disabled="sessionsStore.finishing"
+              :disabled="sessionsStore.isBusy"
               title="Перейти к следующему состоянию"
               @click="sessionsStore.skip()">
-        ⏭ {{ sessionsStore.finishing ? '...' : 'Пропустить' }}
+        ⏭ {{ sessionsStore.skipping ? '...' : 'Пропустить' }}
       </button>
       <button class="stop-button"
-              :disabled="sessionsStore.finishing"
+              :disabled="sessionsStore.isBusy"
               @click="sessionsStore.interrupt()">
         {{ sessionsStore.finishing ? '...' : 'Прервать' }}
       </button>
