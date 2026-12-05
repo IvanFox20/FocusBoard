@@ -34,7 +34,8 @@ public class UpdateSettingsHandlerTests : IDisposable
             SessionsBeforeLongBreak: 3,
             AutoStartBreak: true,
             AutoStartNextFocus: true,
-            WeekStartDay: WeekStartDay.Sunday);
+            WeekStartDay: WeekStartDay.Sunday,
+            ShowCat: true);
 
         var dto = await _handler.Handle(request, CancellationToken.None);
 
@@ -50,13 +51,14 @@ public class UpdateSettingsHandlerTests : IDisposable
         Assert.Equal(50, saved.FocusDurationMinutes);
         Assert.True(saved.AutoStartBreak);
         Assert.Equal(WeekStartDay.Sunday, saved.WeekStartDay);
+        Assert.True(dto.ShowCat);
     }
 
     [Fact]
     public async Task Handle_creates_record_if_missing()
     {
         var request = new UpdateSettingsRequest(
-            50, 10, 20, 3, false, false, WeekStartDay.Saturday);
+            50, 10, 20, 3, false, false, WeekStartDay.Saturday, ShowCat: true);
 
         var dto = await _handler.Handle(request, CancellationToken.None);
 
@@ -74,7 +76,7 @@ public class UpdateSettingsHandlerTests : IDisposable
         await _testDb.Db.SaveChangesAsync();
 
         await _handler.Handle(
-            new UpdateSettingsRequest(50, 10, 20, 3, false, false, WeekStartDay.Monday),
+            new UpdateSettingsRequest(50, 10, 20, 3, false, false, WeekStartDay.Monday, ShowCat: true),
             CancellationToken.None);
 
         Assert.Contains(CacheKeys.SettingsCurrent, _cache.RemovedKeys);
@@ -90,7 +92,7 @@ public class UpdateSettingsHandlerTests : IDisposable
         await _testDb.Db.SaveChangesAsync();
 
         await _handler.Handle(
-            new UpdateSettingsRequest(50, 10, 20, 3, false, false, WeekStartDay.Sunday),
+            new UpdateSettingsRequest(50, 10, 20, 3, false, false, WeekStartDay.Sunday, ShowCat: true),
             CancellationToken.None);
 
         var saved = await _testDb.Db.UserSettings.FirstAsync();
@@ -107,7 +109,7 @@ public class UpdateSettingsHandlerTests : IDisposable
         await _testDb.Db.SaveChangesAsync();
 
         await _handler.Handle(
-            new UpdateSettingsRequest(25, 5, 15, 4, false, false, WeekStartDay.Sunday),
+            new UpdateSettingsRequest(25, 5, 15, 4, false, false, WeekStartDay.Sunday, ShowCat: true),
             CancellationToken.None);
 
         var saved = await _testDb.Db.UserSettings.FirstAsync();

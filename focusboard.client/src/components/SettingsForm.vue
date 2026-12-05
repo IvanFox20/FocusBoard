@@ -19,7 +19,8 @@ const form = ref<UpdateSettingsRequest>({
   sessionsBeforeLongBreak: props.initial.sessionsBeforeLongBreak,
   autoStartBreak: props.initial.autoStartBreak,
   autoStartNextFocus: props.initial.autoStartNextFocus,
-  weekStartDay: props.initial.weekStartDay,   
+  weekStartDay: props.initial.weekStartDay,
+  showCat: props.initial.showCat,  
 })
 
 watch(
@@ -32,7 +33,8 @@ watch(
       sessionsBeforeLongBreak: val.sessionsBeforeLongBreak,
       autoStartBreak: val.autoStartBreak,
       autoStartNextFocus: val.autoStartNextFocus,
-      weekStartDay: val.weekStartDay,  
+      weekStartDay: val.weekStartDay,
+      showCat: props.initial.showCat,
     }
   },
 )
@@ -121,6 +123,13 @@ function handleSubmit() {
         Автоматически запускать следующий фокус после перерыва
       </label>
     </fieldset>
+
+    <label class="checkbox">
+      <input v-model="form.showCat"
+             type="checkbox"
+             :disabled="busy" />
+      Показывать кота в навбаре 🐈
+    </label>
 
     <button type="submit" :disabled="busy">
       {{ busy ? '...' : 'Сохранить настройки' }}

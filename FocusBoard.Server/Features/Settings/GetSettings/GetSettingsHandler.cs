@@ -33,7 +33,8 @@ public class GetSettingsHandler(AppDbContext db, HybridCache cache)
                     settings.SessionsBeforeLongBreak,
                     settings.AutoStartBreak,
                     settings.AutoStartNextFocus,
-                    settings.WeekStartDay);
+                    settings.WeekStartDay,
+                    settings.ShowCat);
             },
             cancellationToken: ct);
     }

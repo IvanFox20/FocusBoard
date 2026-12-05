@@ -23,7 +23,7 @@ public class UpdateSettingsValidatorTests
         var request = new UpdateSettingsRequest(
             focus, shortBreak, longBreak, sessions,
             AutoStartBreak: false, AutoStartNextFocus: false,
-            WeekStartDay: WeekStartDay.Monday);
+            WeekStartDay: WeekStartDay.Monday, ShowCat: true);
 
         var result = _validator.TestValidate(request);
 
@@ -40,7 +40,7 @@ public class UpdateSettingsValidatorTests
         var request = new UpdateSettingsRequest(
             focus, shortBreak, longBreak, sessions,
             AutoStartBreak: true, AutoStartNextFocus: false,
-            WeekStartDay: WeekStartDay.Monday);
+            WeekStartDay: WeekStartDay.Monday, ShowCat: true);
 
         var result = _validator.TestValidate(request);
 
@@ -55,7 +55,7 @@ public class UpdateSettingsValidatorTests
     public void Should_fail_for_invalid_week_start_day()
     {
         var request = new UpdateSettingsRequest(
-            25, 5, 15, 4, false, false, (WeekStartDay)999);
+            25, 5, 15, 4, false, false, (WeekStartDay)999, ShowCat: true);
 
         var result = _validator.TestValidate(request);
 
@@ -69,7 +69,7 @@ public class UpdateSettingsValidatorTests
     public void Should_pass_for_all_valid_week_start_days(WeekStartDay day)
     {
         var request = new UpdateSettingsRequest(
-            25, 5, 15, 4, false, false, day);
+            25, 5, 15, 4, false, false, day, ShowCat: true);
 
         var result = _validator.TestValidate(request);
 

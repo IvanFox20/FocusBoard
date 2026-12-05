@@ -133,7 +133,8 @@ export interface SettingsDto {
   sessionsBeforeLongBreak: number
   autoStartBreak: boolean
   autoStartNextFocus: boolean
-  weekStartDay: WeekStartDay 
+  weekStartDay: WeekStartDay
+  showCat: boolean    
 }
 
 export interface UpdateSettingsRequest {
@@ -143,7 +144,8 @@ export interface UpdateSettingsRequest {
   sessionsBeforeLongBreak: number
   autoStartBreak: boolean
   autoStartNextFocus: boolean
-  weekStartDay: WeekStartDay  
+  weekStartDay: WeekStartDay
+  showCat: boolean    
 }
 
 export interface SessionDto {

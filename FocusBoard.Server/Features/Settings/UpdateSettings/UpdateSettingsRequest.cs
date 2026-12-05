@@ -9,4 +9,5 @@ public record UpdateSettingsRequest(
     int SessionsBeforeLongBreak,
     bool AutoStartBreak,
     bool AutoStartNextFocus,
-    WeekStartDay WeekStartDay);
+    WeekStartDay WeekStartDay,
+    bool ShowCat);

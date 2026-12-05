@@ -14,5 +14,6 @@ public class UserSettings
     public bool AutoStartBreak { get; set; }
     public bool AutoStartNextFocus { get; set; }
     public WeekStartDay WeekStartDay { get; set; } = WeekStartDay.Monday;
+    public bool ShowCat { get; set; } = true;
 
 }

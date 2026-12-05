@@ -180,6 +180,11 @@ namespace FocusBoard.Server.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(5);
 
+                    b.Property<bool>("ShowCat")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("WeekStartDay")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
