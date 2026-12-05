@@ -21,6 +21,7 @@ public class ResumeSessionHandler(AppDbContext db, HybridCache cache)
         var now = DateTime.UtcNow;
         session.TotalPausedSeconds += (int)(now - session.PausedAt.Value).TotalSeconds;
         session.PausedAt = null;
+        session.LastHeartbeatAt = now;
 
         await db.SaveChangesAsync(ct);
         await cache.RemoveAsync(CacheKeys.SessionsActive, ct);

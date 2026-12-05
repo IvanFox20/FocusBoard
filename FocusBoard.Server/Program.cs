@@ -8,6 +8,7 @@ using FocusBoard.Server.Features.Projects.UpdateProject;
 using FocusBoard.Server.Features.Sessions;
 using FocusBoard.Server.Features.Sessions.CompleteSession;
 using FocusBoard.Server.Features.Sessions.GetActiveSession;
+using FocusBoard.Server.Features.Sessions.Heartbeat;
 using FocusBoard.Server.Features.Sessions.InterruptSession;
 using FocusBoard.Server.Features.Sessions.PauseSession;
 using FocusBoard.Server.Features.Sessions.ResumeSession;
@@ -77,6 +78,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTyp
 // ============================================================
 
 // Sessions
+builder.Services.AddScoped<HeartbeatSessionHandler>();
 builder.Services.AddScoped<StartSessionHandler>();
 builder.Services.AddScoped<CompleteSessionHandler>();
 builder.Services.AddScoped<InterruptSessionHandler>();

@@ -8,8 +8,6 @@ namespace FocusBoard.Server.Features.Sessions.GetActiveSession;
 
 public class GetActiveSessionHandler(AppDbContext db, HybridCache cache)
 {
-    private static readonly TimeSpan StaleBuffer = TimeSpan.FromMinutes(5);
-
     public async Task<ActiveSessionDto?> Handle(CancellationToken ct)
     {
         var session = await db.PomodoroSessions
@@ -18,16 +16,27 @@ public class GetActiveSessionHandler(AppDbContext db, HybridCache cache)
 
         if (session is null) return null;
 
+        // ─── Определение stale ────────────────────────────────────
         DateTimeOffset staleDeadline;
         if (session.PausedAt.HasValue)
         {
-            staleDeadline = session.PausedAt.Value.AddMinutes(30);
+            // На паузе: 30 минут от последней активности.
+            // Heartbeat на паузе идёт (браузер открыт), но порог — 30 мин.
+            var anchor = session.LastHeartbeatAt ?? session.PausedAt.Value;
+            staleDeadline = anchor.AddMinutes(30);
+        }
+        else if (session.LastHeartbeatAt.HasValue)
+        {
+            // Не на паузе: 2 минуты без heartbeat = вкладка закрыта
+            staleDeadline = session.LastHeartbeatAt.Value
+                .Add(CacheKeys.HeartbeatStaleThreshold);
         }
         else
         {
+            // Fallback для старых сессий без heartbeat
             staleDeadline = session.StartedAt
                 .AddSeconds(session.PlannedDurationSeconds)
-                .Add(StaleBuffer);
+                .Add(TimeSpan.FromMinutes(5));
         }
 
         if (DateTimeOffset.UtcNow > staleDeadline)
@@ -37,37 +46,51 @@ public class GetActiveSessionHandler(AppDbContext db, HybridCache cache)
             {
                 tracked.Status = SessionStatus.Interrupted;
 
+                // Работа закончилась:
+                // - на паузе → в момент PausedAt
+                // - не на паузе → в момент LastHeartbeatAt
+                DateTimeOffset workEnd;
                 if (tracked.PausedAt.HasValue)
                 {
-                    tracked.EndedAt = tracked.PausedAt.Value;
-                    var workedBeforePause =
-                        (int)(tracked.PausedAt.Value - tracked.StartedAt).TotalSeconds
-                        - tracked.TotalPausedSeconds;
-                    tracked.ActualDurationSeconds =
-                        Math.Clamp(workedBeforePause, 0, tracked.PlannedDurationSeconds);
+                    workEnd = tracked.PausedAt.Value;
                 }
                 else
                 {
-                    tracked.EndedAt = tracked.StartedAt.AddSeconds(tracked.PlannedDurationSeconds);
-                    tracked.ActualDurationSeconds =
-                        Math.Max(0, tracked.PlannedDurationSeconds - tracked.TotalPausedSeconds);
+                    workEnd = tracked.LastHeartbeatAt ?? tracked.StartedAt;
                 }
+
+                // Ограничиваем плановой длительностью
+                var plannedEnd = tracked.StartedAt
+                    .AddSeconds(tracked.PlannedDurationSeconds);
+                if (workEnd > plannedEnd) workEnd = plannedEnd;
+
+                tracked.EndedAt = workEnd;
+
+                var rawElapsed = (int)(workEnd - tracked.StartedAt).TotalSeconds;
+                tracked.ActualDurationSeconds = Math.Max(
+                    0,
+                    Math.Min(
+                        rawElapsed - tracked.TotalPausedSeconds,
+                        tracked.PlannedDurationSeconds));
 
                 tracked.PausedAt = null;
                 await db.SaveChangesAsync(ct);
                 await cache.RemoveAsync(CacheKeys.SessionsActive, ct);
+                await CacheKeys.InvalidateStats(cache, ct);
             }
             return null;
         }
 
-        var anchor = session.PausedAt ?? DateTimeOffset.UtcNow;
-        var elapsed2 = (int)(anchor - session.StartedAt).TotalSeconds - session.TotalPausedSeconds;
-        elapsed2 = Math.Max(0, elapsed2);
-        var remaining = Math.Max(0, session.PlannedDurationSeconds - elapsed2);
+        // ─── Расчёт remaining ─────────────────────────────────────
+        var anchor2 = session.PausedAt ?? DateTimeOffset.UtcNow;
+        var elapsed = (int)(anchor2 - session.StartedAt).TotalSeconds
+                      - session.TotalPausedSeconds;
+        elapsed = Math.Max(0, elapsed);
+        var remaining = Math.Max(0, session.PlannedDurationSeconds - elapsed);
 
         return new ActiveSessionDto(
             session.Id, session.TaskItemId, session.Mode,
             session.StartedAt, session.PausedAt, session.TotalPausedSeconds,
-            session.PlannedDurationSeconds, remaining, elapsed2);
+            session.PlannedDurationSeconds, remaining, elapsed);
     }
 }

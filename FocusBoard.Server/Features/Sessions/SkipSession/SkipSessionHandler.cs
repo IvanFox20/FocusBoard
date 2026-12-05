@@ -13,7 +13,7 @@ public class SkipSessionHandler(AppDbContext db, HybridCache cache)
         var session = await db.PomodoroSessions.FindAsync([id], ct);
         if (session is null) return null;
 
-        // Идемпотентность: уже не Running — вернуть как есть
+        // Идемпотентность
         if (session.Status != SessionStatus.Running)
         {
             return ToDto(session);
@@ -31,13 +31,17 @@ public class SkipSessionHandler(AppDbContext db, HybridCache cache)
 
         session.EndedAt = now;
         var elapsed = (int)(now - session.StartedAt).TotalSeconds;
-        session.ActualDurationSeconds = Math.Max(0, elapsed - session.TotalPausedSeconds);
+        session.ActualDurationSeconds = Math.Max(
+            0,
+            Math.Min(elapsed - session.TotalPausedSeconds, session.PlannedDurationSeconds));
         session.Status = SessionStatus.Skipped;
 
         await db.SaveChangesAsync(ct);
-        await cache.RemoveAsync(CacheKeys.SessionsActive, ct);
 
-        // Для Focus-сессии с задачей — инвалидировать кэш задач
+        await cache.RemoveAsync(CacheKeys.SessionsActive, ct);
+        await CacheKeys.InvalidateStats(cache, ct);
+
+        // Skip фокуса с задачей — тоже отработанное время, инвалидируем
         if (session.TaskItemId.HasValue && session.Mode == SessionMode.Focus)
         {
             var task = await db.Tasks.AsNoTracking()
@@ -46,6 +50,7 @@ public class SkipSessionHandler(AppDbContext db, HybridCache cache)
             {
                 foreach (var key in CacheKeys.AllTaskKeysForProject(task.ProjectId))
                     await cache.RemoveAsync(key, ct);
+                await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
             }
         }
 

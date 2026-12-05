@@ -115,4 +115,30 @@ public class UpdateSettingsHandlerTests : IDisposable
         var saved = await _testDb.Db.UserSettings.FirstAsync();
         Assert.Equal(WeekStartDay.Sunday, saved.WeekStartDay);
     }
+
+    [Fact]
+    public async Task Handle_invalidates_stats_when_week_start_changes()
+    {
+        _testDb.Db.UserSettings.Add(new UserSettings { WeekStartDay = WeekStartDay.Monday });
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(
+            new UpdateSettingsRequest(25, 5, 15, 4, false, false, WeekStartDay.Sunday, true),
+            CancellationToken.None);
+
+        Assert.Contains(CacheKeys.StatsTag, _cache.RemovedTags);
+    }
+
+    [Fact]
+    public async Task Handle_does_not_invalidate_stats_when_only_durations_change()
+    {
+        _testDb.Db.UserSettings.Add(new UserSettings { WeekStartDay = WeekStartDay.Monday });
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(
+            new UpdateSettingsRequest(50, 10, 20, 3, true, true, WeekStartDay.Monday, true),
+            CancellationToken.None);
+
+        Assert.DoesNotContain(CacheKeys.StatsTag, _cache.RemovedTags);
+    }
 }

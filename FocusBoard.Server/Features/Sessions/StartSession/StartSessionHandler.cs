@@ -12,16 +12,21 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
 
     public async Task<SessionDto?> Handle(StartSessionRequest request, CancellationToken ct)
     {
-        // 1. Если есть активная — либо возвращаем её, либо 409
         var active = await db.PomodoroSessions
             .FirstOrDefaultAsync(s => s.Status == SessionStatus.Running, ct);
 
         if (active is not null)
         {
-            DateTimeOffset staleDeadline;   
+            DateTimeOffset staleDeadline;
             if (active.PausedAt.HasValue)
             {
-                staleDeadline = active.PausedAt.Value.AddMinutes(30);
+                var anchor = active.LastHeartbeatAt ?? active.PausedAt.Value;
+                staleDeadline = anchor.AddMinutes(30);
+            }
+            else if (active.LastHeartbeatAt.HasValue)
+            {
+                staleDeadline = active.LastHeartbeatAt.Value
+                    .Add(CacheKeys.HeartbeatStaleThreshold);
             }
             else
             {
@@ -30,14 +35,36 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
                     .Add(StaleBuffer);
             }
 
-            if (DateTimeOffset.UtcNow > staleDeadline)   
+            if (DateTimeOffset.UtcNow > staleDeadline)
             {
                 active.Status = SessionStatus.Interrupted;
-                active.EndedAt = staleDeadline;
-                var elapsed = (int)(staleDeadline - active.StartedAt).TotalSeconds;
-                active.ActualDurationSeconds = Math.Max(0, elapsed - active.TotalPausedSeconds);
+
+                DateTimeOffset workEnd;
+                if (active.PausedAt.HasValue)
+                {
+                    workEnd = active.PausedAt.Value;
+                }
+                else
+                {
+                    workEnd = active.LastHeartbeatAt ?? active.StartedAt;
+                }
+
+                var plannedEnd = active.StartedAt
+                    .AddSeconds(active.PlannedDurationSeconds);
+                if (workEnd > plannedEnd) workEnd = plannedEnd;
+
+                active.EndedAt = workEnd;
+
+                var rawElapsed = (int)(workEnd - active.StartedAt).TotalSeconds;
+                active.ActualDurationSeconds = Math.Max(
+                    0,
+                    Math.Min(
+                        rawElapsed - active.TotalPausedSeconds,
+                        active.PlannedDurationSeconds));
+
                 active.PausedAt = null;
                 await db.SaveChangesAsync(ct);
+                await CacheKeys.InvalidateStats(cache, ct);
             }
             else
             {
@@ -45,7 +72,6 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
             }
         }
 
-        // 2. Задача (если указана) — должна существовать
         if (request.TaskItemId.HasValue)
         {
             var exists = await db.Tasks
@@ -53,9 +79,8 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
             if (!exists) return null;
         }
 
-        // 3. Длительность — из настроек
-        var settings = await db.UserSettings.AsNoTracking().FirstOrDefaultAsync(ct)
-                       ?? new UserSettings();
+        var settings = await db.UserSettings.AsNoTracking()
+            .FirstOrDefaultAsync(ct) ?? new UserSettings();
 
         var plannedSeconds = request.Mode switch
         {
@@ -65,12 +90,14 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
             _ => throw new ArgumentOutOfRangeException()
         };
 
+        var now = DateTimeOffset.UtcNow;
         var session = new PomodoroSession
         {
             TaskItemId = request.TaskItemId,
             Mode = request.Mode,
             Status = SessionStatus.Running,
-            StartedAt = DateTimeOffset.UtcNow, 
+            StartedAt = now,
+            LastHeartbeatAt = now,
             PlannedDurationSeconds = plannedSeconds
         };
 

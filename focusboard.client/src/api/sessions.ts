@@ -41,4 +41,8 @@ export const sessionsApi = {
     const { data } = await api.post<SessionDto>(`/sessions/${id}/skip`)
     return data
   },
+
+  heartbeat: async (id: number): Promise<void> => {
+    await api.post(`/sessions/${id}/heartbeat`)
+  },
 }

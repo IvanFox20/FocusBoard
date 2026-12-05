@@ -13,32 +13,33 @@ public class CompleteSessionHandler(AppDbContext db, HybridCache cache)
         var session = await db.PomodoroSessions.FindAsync([id], ct);
         if (session is null) return null;
 
-        // Идемпотентность: если уже завершена — вернуть текущее состояние
+        // Идемпотентность: если уже не Running — вернуть текущее состояние
         if (session.Status != SessionStatus.Running)
         {
-            return new SessionDto(
-            session.Id, session.TaskItemId, session.Mode, session.Status,
-            session.StartedAt, session.EndedAt,
-            session.PausedAt, session.TotalPausedSeconds,
-            session.PlannedDurationSeconds, session.ActualDurationSeconds);
+            return ToDto(session);
         }
 
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
 
+        // Если на паузе — накопить паузу до момента завершения
         if (session.PausedAt.HasValue)
         {
-            session.TotalPausedSeconds += (int)(now - session.PausedAt.Value).TotalSeconds;
+            session.TotalPausedSeconds +=
+                (int)(now - session.PausedAt.Value).TotalSeconds;
             session.PausedAt = null;
         }
 
         session.EndedAt = now;
         var elapsed = (int)(now - session.StartedAt).TotalSeconds;
-        session.ActualDurationSeconds = Math.Max(0, elapsed - session.TotalPausedSeconds);
+        session.ActualDurationSeconds = Math.Max(
+            0,
+            Math.Min(elapsed - session.TotalPausedSeconds, session.PlannedDurationSeconds));
         session.Status = SessionStatus.Completed;
 
         await db.SaveChangesAsync(ct);
 
         await cache.RemoveAsync(CacheKeys.SessionsActive, ct);
+        await CacheKeys.InvalidateStats(cache, ct);
 
         // Прогресс задачи изменился — инвалидируем кэши задач
         if (session.TaskItemId.HasValue && session.Mode == SessionMode.Focus)
@@ -49,13 +50,15 @@ public class CompleteSessionHandler(AppDbContext db, HybridCache cache)
             {
                 foreach (var key in CacheKeys.AllTaskKeysForProject(task.ProjectId))
                     await cache.RemoveAsync(key, ct);
+                await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
             }
         }
 
-        return new SessionDto(
-            session.Id, session.TaskItemId, session.Mode, session.Status,
-            session.StartedAt, session.EndedAt,
-            session.PausedAt, session.TotalPausedSeconds,
-            session.PlannedDurationSeconds, session.ActualDurationSeconds);
+        return ToDto(session);
     }
+
+    private static SessionDto ToDto(PomodoroSession s) => new(
+        s.Id, s.TaskItemId, s.Mode, s.Status,
+        s.StartedAt, s.EndedAt, s.PausedAt, s.TotalPausedSeconds,
+        s.PlannedDurationSeconds, s.ActualDurationSeconds);
 }

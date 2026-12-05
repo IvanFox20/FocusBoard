@@ -16,6 +16,10 @@ public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
             db.UserSettings.Add(settings);
         }
 
+        // Запоминаем, меняется ли WeekStartDay — от этого зависит,
+        // нужно ли инвалидировать кэш статистики
+        var weekStartChanged = settings.WeekStartDay != request.WeekStartDay;
+
         settings.FocusDurationMinutes = request.FocusDurationMinutes;
         settings.ShortBreakMinutes = request.ShortBreakMinutes;
         settings.LongBreakMinutes = request.LongBreakMinutes;
@@ -28,6 +32,11 @@ public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
         await db.SaveChangesAsync(ct);
 
         await cache.RemoveAsync(CacheKeys.SettingsCurrent, ct);
+
+        if (weekStartChanged)
+        {
+            await CacheKeys.InvalidateStats(cache, ct);
+        }
 
         return new SettingsDto(
             settings.FocusDurationMinutes,

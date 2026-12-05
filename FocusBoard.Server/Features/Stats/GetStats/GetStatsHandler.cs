@@ -1,27 +1,58 @@
-﻿using FocusBoard.Server.Data;
+﻿using FocusBoard.Server.Common;
+using FocusBoard.Server.Data;
 using FocusBoard.Server.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 
 namespace FocusBoard.Server.Features.Stats.GetStats;
 
-public class GetStatsHandler(AppDbContext db)
+public class GetStatsHandler(AppDbContext db, HybridCache cache)
 {
     public async Task<GetStatsResponse> Handle(GetStatsRequest request, CancellationToken ct)
     {
         var period = (request.Period ?? "week").ToLowerInvariant();
         if (period is not ("week" or "month" or "year")) period = "week";
 
-        var tzOffset = TimeSpan.FromMinutes(request.TimezoneOffsetMinutes);
-        var nowLocal = DateTimeOffset.UtcNow.ToOffset(tzOffset);
-
-        // Настройки — для WeekStartDay
+        // Настройки и «сейчас» читаются ДО кэша, чтобы попасть в ключ:
+        // при смене WeekStartDay или переходе через полночь ключ автоматически
+        // сменится, и будет новый расчёт.
         var settings = await db.UserSettings.AsNoTracking().FirstOrDefaultAsync(ct);
         var weekStart = settings?.WeekStartDay ?? WeekStartDay.Monday;
 
+        var tzOffset = TimeSpan.FromMinutes(request.TimezoneOffsetMinutes);
+        var nowLocal = DateTimeOffset.UtcNow.ToOffset(tzOffset);
+
+        var cacheKey = CacheKeys.Stats(
+            period,
+            request.TimezoneOffsetMinutes,
+            weekStart,
+            nowLocal);
+
+        return await cache.GetOrCreateAsync(
+            cacheKey,
+            async token => await ComputeAsync(
+                period, tzOffset, nowLocal, weekStart, token),
+            tags: new[] { CacheKeys.StatsTag },
+            cancellationToken: ct);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    // Core computation
+    // ════════════════════════════════════════════════════════════
+
+    private async Task<GetStatsResponse> ComputeAsync(
+        string period,
+        TimeSpan tzOffset,
+        DateTimeOffset nowLocal,
+        WeekStartDay weekStart,
+        CancellationToken ct)
+    {
         var (fromLocal, toLocal) = GetPeriodRange(period, nowLocal, tzOffset, weekStart);
         var fromUtc = fromLocal.ToUniversalTime();
         var toUtc = toLocal.ToUniversalTime();
 
+        // 1. Фокус-сессии за период (завершённые, пропущенные, прерванные —
+        //    всё, кроме Running, у которых есть ненулевое отработанное время)
         var periodSessions = await db.PomodoroSessions
             .AsNoTracking()
             .Where(s => s.Mode == SessionMode.Focus
@@ -40,6 +71,8 @@ public class GetStatsHandler(AppDbContext db)
             })
             .ToListAsync(ct);
 
+        // 2. Все стартовые времена фокус-сессий — для DayStreak и DaysAccessed
+        //    (all-time, без фильтра по периоду)
         var allFocusStartedAt = await db.PomodoroSessions
             .AsNoTracking()
             .Where(s => s.Mode == SessionMode.Focus)
@@ -54,8 +87,10 @@ public class GetStatsHandler(AppDbContext db)
         var daysAccessed = distinctDaysLocal.Count;
         var dayStreak = ComputeStreak(distinctDaysLocal, nowLocal.Date);
 
+        // 3. Построить пустые бакеты
         var buckets = BuildBuckets(period, nowLocal, tzOffset, weekStart);
 
+        // 4. Разложить сессии по бакетам и проектам
         foreach (var s in periodSessions)
         {
             var localTime = s.StartedAt.ToOffset(tzOffset);
@@ -66,8 +101,8 @@ public class GetStatsHandler(AppDbContext db)
             var seconds = s.ActualDurationSeconds ?? 0;
             bucket.TotalSeconds += seconds;
 
-            // Ключ — строка, чтобы не падать на null (Dictionary<int?, ...> бросает
-            // ArgumentNullException на TryGetValue(null, ...))
+            // Ключ — строка, чтобы не падать на null:
+            // Dictionary<int?, ...>.TryGetValue(null, ...) бросает ArgumentNullException
             var projectKey = s.ProjectId?.ToString() ?? "none";
 
             if (!bucket.Segments.TryGetValue(projectKey, out var seg))
@@ -83,6 +118,7 @@ public class GetStatsHandler(AppDbContext db)
             seg.Seconds += seconds;
         }
 
+        // 5. Маппинг в DTO (сегменты — по убыванию времени, крупные «снизу»)
         var bucketDtos = buckets.Select(b => new StatsBucketDto(
             b.Label,
             b.FromLocal,
@@ -110,12 +146,15 @@ public class GetStatsHandler(AppDbContext db)
             bucketDtos);
     }
 
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
     // Period range
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
 
     private static (DateTimeOffset From, DateTimeOffset To) GetPeriodRange(
-        string period, DateTimeOffset nowLocal, TimeSpan tzOffset, WeekStartDay weekStart)
+        string period,
+        DateTimeOffset nowLocal,
+        TimeSpan tzOffset,
+        WeekStartDay weekStart)
     {
         switch (period)
         {
@@ -141,12 +180,15 @@ public class GetStatsHandler(AppDbContext db)
         }
     }
 
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
     // Buckets
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
 
     private static List<BucketAccumulator> BuildBuckets(
-        string period, DateTimeOffset nowLocal, TimeSpan tzOffset, WeekStartDay weekStart)
+        string period,
+        DateTimeOffset nowLocal,
+        TimeSpan tzOffset,
+        WeekStartDay weekStart)
     {
         var buckets = new List<BucketAccumulator>();
         var startDow = ToDayOfWeek(weekStart);
@@ -155,10 +197,11 @@ public class GetStatsHandler(AppDbContext db)
         {
             case "month":
                 {
+                    // Календарные недели, начиная с выбранного дня.
+                    // Может быть 4, 5 или 6 бакетов в зависимости от месяца.
                     var firstOfMonth = new DateTime(nowLocal.Year, nowLocal.Month, 1);
                     var lastOfMonth = firstOfMonth.AddMonths(1).AddDays(-1);
 
-                    // Найти первый день недели на или до 1-го числа
                     var daysBack = DaysFromWeekStart(firstOfMonth.DayOfWeek, startDow);
                     var cursor = firstOfMonth.AddDays(-daysBack);
 
@@ -166,10 +209,9 @@ public class GetStatsHandler(AppDbContext db)
                     while (cursor <= lastOfMonth)
                     {
                         var weekEnd = cursor.AddDays(7);
-                        var label = FormatWeekLabel(cursor, weekEnd);
                         buckets.Add(new BucketAccumulator
                         {
-                            Label = label,
+                            Label = FormatWeekLabel(cursor, weekEnd),
                             FromLocal = new DateTimeOffset(cursor, tzOffset),
                             ToLocal = new DateTimeOffset(weekEnd, tzOffset),
                         });
@@ -224,9 +266,9 @@ public class GetStatsHandler(AppDbContext db)
         return buckets;
     }
 
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
     // Week helpers
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
 
     private static DayOfWeek ToDayOfWeek(WeekStartDay w) => w switch
     {
@@ -237,8 +279,8 @@ public class GetStatsHandler(AppDbContext db)
     };
 
     /// <summary>
-    /// Сколько дней назад от <paramref name="dow"/> до ближайшего начала недели.
-    /// Универсально для любого startDay.
+    /// Сколько дней назад от <paramref name="dow"/> до ближайшего
+    /// <paramref name="weekStart"/>. Работает для любого стартового дня.
     /// </summary>
     private static int DaysFromWeekStart(DayOfWeek dow, DayOfWeek weekStart)
     {
@@ -254,7 +296,8 @@ public class GetStatsHandler(AppDbContext db)
     };
 
     /// <summary>
-    /// Подпись недели в месячном отчёте: «1–7», «8–14», «29.11–5.12» и т.д.
+    /// Подпись недели в месячном отчёте:
+    /// «1–7», «8–14», «29.11–5.12» (если неделя пересекает границу месяца).
     /// </summary>
     private static string FormatWeekLabel(DateTime from, DateTime toExclusive)
     {
@@ -264,10 +307,14 @@ public class GetStatsHandler(AppDbContext db)
         return $"{from.Day:00}.{from.Month:00}–{to.Day:00}.{to.Month:00}";
     }
 
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
     // Streak
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
 
+    /// <summary>
+    /// Consecutive days ending today (или вчера, если сегодня ещё нет фокуса).
+    /// 0 — если и сегодня, и вчера нет фокуса.
+    /// </summary>
     private static int ComputeStreak(HashSet<DateTime> days, DateTime today)
     {
         var check = today;
@@ -286,9 +333,9 @@ public class GetStatsHandler(AppDbContext db)
         return streak;
     }
 
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
     // Accumulators
-    // ============================================================
+    // ════════════════════════════════════════════════════════════
 
     private sealed class BucketAccumulator
     {

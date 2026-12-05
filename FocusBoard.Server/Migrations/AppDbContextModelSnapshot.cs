@@ -36,6 +36,9 @@ namespace FocusBoard.Server.Migrations
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("LastHeartbeatAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(20)

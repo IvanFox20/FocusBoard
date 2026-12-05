@@ -12,6 +12,7 @@ public class PomodoroSession
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow; 
     public DateTimeOffset? EndedAt { get; set; }
     public DateTimeOffset? PausedAt { get; set; }
+    public DateTimeOffset? LastHeartbeatAt { get; set; }
     public int TotalPausedSeconds { get; set; }
     public int PlannedDurationSeconds { get; set; }
     public int? ActualDurationSeconds { get; set; }

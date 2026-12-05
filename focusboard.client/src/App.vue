@@ -5,9 +5,10 @@ import AppNav from '@/components/AppNav.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useSessionsStore } from '@/stores/sessions'
 
+const settingsStore = useSettingsStore()
+const sessionsStore = useSessionsStore()
+
 onMounted(async () => {
-    const settingsStore = useSettingsStore()
-    const sessionsStore = useSessionsStore()
     await Promise.all([
       settingsStore.fetch().catch(() => {}),
       sessionsStore.fetchActive().catch(() => {}),

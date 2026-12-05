@@ -18,7 +18,8 @@ public class PauseSessionHandler(AppDbContext db, HybridCache cache)
             return ToDto(session);
         }
 
-        session.PausedAt = DateTime.UtcNow;
+        session.PausedAt = DateTimeOffset.UtcNow;
+        session.LastHeartbeatAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
 
         await cache.RemoveAsync(CacheKeys.SessionsActive, ct);

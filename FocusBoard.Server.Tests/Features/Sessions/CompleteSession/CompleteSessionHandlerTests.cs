@@ -164,4 +164,23 @@ public class CompleteSessionHandlerTests : IDisposable
         // Перерыв не меняет прогресс задачи — кэш задач не трогаем
         Assert.DoesNotContain($"tasks:project={_projectId}:status=any", _cache.RemovedKeys);
     }
+
+    [Fact]
+    public async Task Handle_invalidates_stats_cache()
+    {
+        var session = new PomodoroSession
+        {
+            Mode = SessionMode.Focus,
+            Status = SessionStatus.Running,
+            StartedAt = DateTimeOffset.UtcNow.AddSeconds(-60),
+            LastHeartbeatAt = DateTimeOffset.UtcNow.AddSeconds(-5),
+            PlannedDurationSeconds = 1500
+        };
+        _testDb.Db.PomodoroSessions.Add(session);
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(session.Id, CancellationToken.None);
+
+        Assert.Contains(CacheKeys.StatsTag, _cache.RemovedTags);
+    }
 }
