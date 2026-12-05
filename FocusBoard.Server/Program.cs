@@ -9,6 +9,9 @@ using FocusBoard.Server.Features.Sessions;
 using FocusBoard.Server.Features.Sessions.CompleteSession;
 using FocusBoard.Server.Features.Sessions.GetActiveSession;
 using FocusBoard.Server.Features.Sessions.InterruptSession;
+using FocusBoard.Server.Features.Sessions.PauseSession;
+using FocusBoard.Server.Features.Sessions.ResumeSession;
+using FocusBoard.Server.Features.Sessions.SkipSession;
 using FocusBoard.Server.Features.Sessions.StartSession;
 using FocusBoard.Server.Features.Settings;
 using FocusBoard.Server.Features.Settings.GetSettings;
@@ -75,6 +78,9 @@ builder.Services.AddScoped<StartSessionHandler>();
 builder.Services.AddScoped<CompleteSessionHandler>();
 builder.Services.AddScoped<InterruptSessionHandler>();
 builder.Services.AddScoped<GetActiveSessionHandler>();
+builder.Services.AddScoped<PauseSessionHandler>();
+builder.Services.AddScoped<ResumeSessionHandler>();
+builder.Services.AddScoped<SkipSessionHandler>();
 
 // Settings
 builder.Services.AddScoped<GetSettingsHandler>();

@@ -33,19 +33,22 @@ namespace FocusBoard.Server.Migrations
                     b.Property<int?>("ActualDurationSeconds")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("EndedAt")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTimeOffset?>("PausedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<int>("PlannedDurationSeconds")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("StartedAt")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -53,6 +56,9 @@ namespace FocusBoard.Server.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<int?>("TaskItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalPausedSeconds")
                         .HasColumnType("int");
 
                     b.HasKey("Id");

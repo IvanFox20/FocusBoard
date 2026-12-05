@@ -8,7 +8,6 @@ namespace FocusBoard.Server.Features.Sessions.StartSession;
 
 public class StartSessionHandler(AppDbContext db, HybridCache cache)
 {
-    // Через сколько после дедлайна считаем «зависшую» сессию прерванной
     private static readonly TimeSpan StaleBuffer = TimeSpan.FromMinutes(5);
 
     public async Task<SessionDto?> Handle(StartSessionRequest request, CancellationToken ct)
@@ -19,22 +18,29 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
 
         if (active is not null)
         {
-            // «Зависшая»? (прошло больше planned + буфер)
-            var deadline = active.StartedAt
-                .AddSeconds(active.PlannedDurationSeconds)
-                .Add(StaleBuffer);
-
-            if (DateTime.UtcNow > deadline)
+            DateTimeOffset staleDeadline;   
+            if (active.PausedAt.HasValue)
             {
-                active.Status = SessionStatus.Interrupted;
-                active.EndedAt = deadline;
-                active.ActualDurationSeconds = active.PlannedDurationSeconds;
-                await db.SaveChangesAsync(ct);
-                // продолжаем — создадим новую
+                staleDeadline = active.PausedAt.Value.AddMinutes(30);
             }
             else
             {
-                // Реальная активная сессия — вернуть null → 409
+                staleDeadline = active.StartedAt
+                    .AddSeconds(active.PlannedDurationSeconds)
+                    .Add(StaleBuffer);
+            }
+
+            if (DateTimeOffset.UtcNow > staleDeadline)   
+            {
+                active.Status = SessionStatus.Interrupted;
+                active.EndedAt = staleDeadline;
+                var elapsed = (int)(staleDeadline - active.StartedAt).TotalSeconds;
+                active.ActualDurationSeconds = Math.Max(0, elapsed - active.TotalPausedSeconds);
+                active.PausedAt = null;
+                await db.SaveChangesAsync(ct);
+            }
+            else
+            {
                 return null;
             }
         }
@@ -64,7 +70,7 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
             TaskItemId = request.TaskItemId,
             Mode = request.Mode,
             Status = SessionStatus.Running,
-            StartedAt = DateTime.UtcNow,
+            StartedAt = DateTimeOffset.UtcNow, 
             PlannedDurationSeconds = plannedSeconds
         };
 
@@ -76,6 +82,7 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
         return new SessionDto(
             session.Id, session.TaskItemId, session.Mode, session.Status,
             session.StartedAt, session.EndedAt,
+            session.PausedAt, session.TotalPausedSeconds,
             session.PlannedDurationSeconds, session.ActualDurationSeconds);
     }
 }

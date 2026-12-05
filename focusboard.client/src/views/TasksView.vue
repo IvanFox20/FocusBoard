@@ -126,15 +126,17 @@ async function handleStartFocusNoTask() {
 }
 
 async function handleStartBreak(mode: 'ShortBreak' | 'LongBreak') {
-    if (sessionsStore.isRunning) {
-      if (!confirm('Уже идёт сессия. Прервать и начать перерыв?')) return
-      await sessionsStore.interrupt()
-    }
-    try {
-      await sessionsStore.start(null, mode)
-    } catch (e) {
-      alert((e as Error).message)
-    }
+  if (sessionsStore.isRunning) {
+    if (!confirm('Уже идёт сессия. Прервать и начать перерыв?')) return
+    await sessionsStore.interrupt()
+  }
+  try {
+    await sessionsStore.start(null, mode)
+    // Ручной Long break сбрасывает счётчик
+    if (mode === 'LongBreak') sessionsStore.resetFocusCount()
+  } catch (e) {
+    alert((e as Error).message)
+  }
 }
 
 function handleStatusFilterChange(e: Event) {

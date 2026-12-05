@@ -12,41 +12,48 @@ public class GetActiveSessionHandler(AppDbContext db, HybridCache cache)
 
     public async Task<ActiveSessionDto?> Handle(CancellationToken ct)
     {
-        // Не кэшируем: RemainingSeconds зависит от текущего времени,
-        // кэш вернёт устаревшее значение. Сначала проверяем кэш на «нет активной»,
-        // но проще сходить в БД — запрос лёгкий и по индексу.
         var session = await db.PomodoroSessions
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.Status == SessionStatus.Running, ct);
 
         if (session is null) return null;
 
-        var deadline = session.StartedAt
-            .AddSeconds(session.PlannedDurationSeconds)
-            .Add(StaleBuffer);
+        DateTimeOffset staleDeadline;
+        if (session.PausedAt.HasValue)
+        {
+            staleDeadline = session.PausedAt.Value.AddMinutes(30);
+        }
+        else
+        {
+            staleDeadline = session.StartedAt
+                .AddSeconds(session.PlannedDurationSeconds)
+                .Add(StaleBuffer);
+        }
 
-        // «Зависшая» — закрываем и возвращаем null
-        if (DateTime.UtcNow > deadline)
+        if (DateTimeOffset.UtcNow > staleDeadline)
         {
             var tracked = await db.PomodoroSessions.FindAsync([session.Id], ct);
             if (tracked is not null && tracked.Status == SessionStatus.Running)
             {
                 tracked.Status = SessionStatus.Interrupted;
-                tracked.EndedAt = deadline;
-                tracked.ActualDurationSeconds = tracked.PlannedDurationSeconds;
+                tracked.EndedAt = staleDeadline;
+                var elapsed = (int)(staleDeadline - tracked.StartedAt).TotalSeconds;
+                tracked.ActualDurationSeconds = Math.Max(0, elapsed - tracked.TotalPausedSeconds);
+                tracked.PausedAt = null;
                 await db.SaveChangesAsync(ct);
                 await cache.RemoveAsync(CacheKeys.SessionsActive, ct);
             }
             return null;
         }
 
-        var now = DateTime.UtcNow;
-        var elapsed = (int)(now - session.StartedAt).TotalSeconds;
-        var remaining = Math.Max(0, session.PlannedDurationSeconds - elapsed);
+        var anchor = session.PausedAt ?? DateTimeOffset.UtcNow;
+        var elapsed2 = (int)(anchor - session.StartedAt).TotalSeconds - session.TotalPausedSeconds;
+        elapsed2 = Math.Max(0, elapsed2);
+        var remaining = Math.Max(0, session.PlannedDurationSeconds - elapsed2);
 
         return new ActiveSessionDto(
             session.Id, session.TaskItemId, session.Mode,
-            session.StartedAt, session.PlannedDurationSeconds,
-            remaining, elapsed);
+            session.StartedAt, session.PausedAt, session.TotalPausedSeconds,
+            session.PlannedDurationSeconds, remaining, elapsed2);
     }
 }

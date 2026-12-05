@@ -11,5 +11,6 @@ public enum SessionStatus
 {
     Running,
     Completed,
-    Interrupted
+    Interrupted,
+    Skipped
 }

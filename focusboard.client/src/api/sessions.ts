@@ -26,4 +26,19 @@ export const sessionsApi = {
     const { data } = await api.post<SessionDto>(`/sessions/${id}/interrupt`)
     return data
   },
+
+  pause: async (id: number): Promise<SessionDto> => {
+    const { data } = await api.post<SessionDto>(`/sessions/${id}/pause`)
+    return data
+  },
+
+  resume: async (id: number): Promise<SessionDto> => {
+    const { data } = await api.post<SessionDto>(`/sessions/${id}/resume`)
+    return data
+  },
+
+  skip: async (id: number): Promise<SessionDto> => {
+    const { data } = await api.post<SessionDto>(`/sessions/${id}/skip`)
+    return data
+  },
 }

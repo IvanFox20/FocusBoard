@@ -104,7 +104,7 @@ export interface TaskFormPayload {
 // ============================================================
 
 export type SessionMode = 'Focus' | 'ShortBreak' | 'LongBreak'
-export type SessionStatus = 'Running' | 'Completed' | 'Interrupted'
+export type SessionStatus = 'Running' | 'Completed' | 'Interrupted' | 'Skipped'
 
 export const SESSION_MODE_LABELS: Record<SessionMode, string> = {
   Focus: 'Фокус',
@@ -143,6 +143,8 @@ export interface SessionDto {
   status: SessionStatus
   startedAt: string
   endedAt: string | null
+  pausedAt: string | null
+  totalPausedSeconds: number
   plannedDurationSeconds: number
   actualDurationSeconds: number | null
 }
@@ -152,6 +154,8 @@ export interface ActiveSessionDto {
   taskItemId: number | null
   mode: SessionMode
   startedAt: string
+  pausedAt: string | null
+  totalPausedSeconds: number
   plannedDurationSeconds: number
   remainingSeconds: number
   elapsedSeconds: number

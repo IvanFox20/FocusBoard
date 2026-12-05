@@ -7,7 +7,9 @@ public record SessionDto(
     int? TaskItemId,
     SessionMode Mode,
     SessionStatus Status,
-    DateTime StartedAt,
-    DateTime? EndedAt,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    DateTimeOffset? PausedAt,
+    int TotalPausedSeconds,
     int PlannedDurationSeconds,
     int? ActualDurationSeconds);

@@ -10,10 +10,10 @@ const sessionsStore = useSessionsStore()
   <RouterLink v-if="sessionsStore.active"
               to="/tasks"
               class="mini-timer"
-              :class="sessionsStore.active.mode.toLowerCase()"
+              :class="[sessionsStore.active.mode.toLowerCase(), { paused: sessionsStore.isPaused }]"
               :title="sessionsStore.active.mode">
     <span class="icon">
-      {{ SESSION_MODE_ICONS[sessionsStore.active.mode] }}
+      {{ sessionsStore.isPaused ? '⏸' : SESSION_MODE_ICONS[sessionsStore.active.mode] }}
     </span>
     <span class="time">
       {{ sessionsStore.formatTime(sessionsStore.remaining) }}
@@ -51,6 +51,10 @@ const sessionsStore = useSessionsStore()
 
     .mini-timer.longbreak {
       border-left: 3px solid #3b82f6;
+    }
+
+    .mini-timer.paused {
+      opacity: 0.7;
     }
 
   .icon {

@@ -3,11 +3,7 @@ import { computed, ref } from 'vue'
 import { sessionsApi } from '@/api/sessions'
 import { useSettingsStore } from './settings'
 import { useTasksStore } from './tasks'
-import type {
-  ActiveSessionDto,
-  SessionDto,
-  SessionMode,
-} from '@/types'
+import type { ActiveSessionDto, SessionDto, SessionMode } from '@/types'
 
 const LAST_TASK_KEY = 'focusboard:lastFocusTask'
 const FOCUS_COUNT_KEY = 'focusboard:focusCount'
@@ -17,21 +13,28 @@ export const useSessionsStore = defineStore('sessions', () => {
   const now = ref(Date.now())
   const starting = ref(false)
   const finishing = ref(false)
+  const pausing = ref(false)
+  const focusCount = ref(
+    parseInt(localStorage.getItem(FOCUS_COUNT_KEY) ?? '0', 10) || 0,
+  )
   let intervalId: ReturnType<typeof setInterval> | null = null
 
-  // Источник правды — endsAt. remaining вычисляется от него,
-  // поэтому таймер не «уплывает» при неактивной вкладке.
+  const isPaused = computed(() => active.value?.pausedAt != null)
+
   const endsAt = computed(() => {
     if (!active.value) return null
     return (
       new Date(active.value.startedAt).getTime() +
-      active.value.plannedDurationSeconds * 1000
+      (active.value.plannedDurationSeconds + active.value.totalPausedSeconds) * 1000
     )
   })
 
   const remaining = computed(() => {
     if (!endsAt.value) return 0
-    return Math.max(0, Math.floor((endsAt.value - now.value) / 1000))
+    const anchor = active.value?.pausedAt
+      ? new Date(active.value.pausedAt).getTime()
+      : now.value
+    return Math.max(0, Math.floor((endsAt.value - anchor) / 1000))
   })
 
   const progress = computed(() => {
@@ -48,7 +51,12 @@ export const useSessionsStore = defineStore('sessions', () => {
     stopTicking()
     intervalId = setInterval(() => {
       now.value = Date.now()
-      if (active.value && remaining.value === 0 && !finishing.value) {
+      if (
+        active.value &&
+        !isPaused.value &&
+        remaining.value === 0 &&
+        !finishing.value
+      ) {
         void finishSession('complete')
       }
     }, 500)
@@ -89,6 +97,30 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
+  async function pause() {
+    if (!active.value || isPaused.value || pausing.value) return
+    pausing.value = true
+    try {
+      const session = await sessionsApi.pause(active.value.id)
+      active.value = toActive(session)
+      now.value = Date.now()
+    } finally {
+      pausing.value = false
+    }
+  }
+
+  async function resume() {
+    if (!active.value || !isPaused.value || pausing.value) return
+    pausing.value = true
+    try {
+      const session = await sessionsApi.resume(active.value.id)
+      active.value = toActive(session)
+      now.value = Date.now()
+    } finally {
+      pausing.value = false
+    }
+  }
+
   async function finishSession(action: 'complete' | 'interrupt') {
     if (!active.value || finishing.value) return
     const finished = { ...active.value }
@@ -101,18 +133,15 @@ export const useSessionsStore = defineStore('sessions', () => {
         await sessionsApi.interrupt(finished.id)
       }
     } catch (e) {
-      // eslint-disable-next-line no-console
       console.error('Failed to finish session:', e)
     } finally {
       active.value = null
       finishing.value = false
     }
 
-    // Прогресс задач изменился — обновить списки
     const tasksStore = useTasksStore()
     void tasksStore.fetchAll()
 
-    // Авто-старт только при успешном завершении (не при ручном прерывании)
     if (action === 'complete') {
       await maybeAutoStart(finished)
     }
@@ -133,7 +162,7 @@ export const useSessionsStore = defineStore('sessions', () => {
           try {
             await start(null, 'LongBreak')
           } catch {
-            /* ignore — user can start manually */
+            /* ignore */
           }
         } else {
           try {
@@ -142,10 +171,10 @@ export const useSessionsStore = defineStore('sessions', () => {
             /* ignore */
           }
         }
-      } else if (useLongBreak) {
-        // Счётчик сбрасываем, даже если перерыв не стартует автоматически
-        resetFocusCount()
       }
+      // Если autoStartBreak = false — счётчик НЕ сбрасываем.
+      // Он продолжит расти, пока пользователь вручную не запустит Long break
+      // (или не сбросит его через кнопку в UI).
     } else if (settings.autoStartNextFocus) {
       const lastTaskRaw = localStorage.getItem(LAST_TASK_KEY)
       const lastTaskId = lastTaskRaw ? parseInt(lastTaskRaw, 10) : null
@@ -161,15 +190,68 @@ export const useSessionsStore = defineStore('sessions', () => {
     await finishSession('interrupt')
   }
 
+  async function skip() {
+    if (!active.value || finishing.value) return
+    const skipped = { ...active.value }
+    finishing.value = true
+    stopTicking()
+    try {
+      await sessionsApi.skip(skipped.id)
+    } catch (e) {
+      console.error('Failed to skip session:', e)
+      finishing.value = false
+      return
+    } finally {
+      active.value = null
+      finishing.value = false
+    }
+
+    const tasksStore = useTasksStore()
+    void tasksStore.fetchAll()
+
+    const settingsStore = useSettingsStore()
+    const settings = settingsStore.settings
+    if (!settings) return
+
+    if (skipped.mode === 'Focus') {
+      // Skip фокуса = «один помидор в копилку» (неполный, но всё же)
+      const count = incrementFocusCount()
+      const useLongBreak = count >= settings.sessionsBeforeLongBreak
+
+      if (useLongBreak) {
+        resetFocusCount()
+        try {
+          await start(null, 'LongBreak')
+        } catch { /* ignore */ }
+      } else {
+        try {
+          await start(null, 'ShortBreak')
+        } catch { /* ignore */ }
+      }
+    }
+    else {
+      const lastTaskRaw = localStorage.getItem(LAST_TASK_KEY)
+      const lastTaskId = lastTaskRaw ? parseInt(lastTaskRaw, 10) : null
+      try {
+        await start(Number.isFinite(lastTaskId) ? lastTaskId : null, 'Focus')
+      } catch { /* ignore */ }
+    }
+  }
+
   function toActive(s: SessionDto): ActiveSessionDto {
-    const elapsed = Math.floor(
-      (Date.now() - new Date(s.startedAt).getTime()) / 1000,
+    const anchor = s.pausedAt ? new Date(s.pausedAt).getTime() : Date.now()
+    const elapsed = Math.max(
+      0,
+      Math.floor((anchor - new Date(s.startedAt).getTime()) / 1000) -
+        s.totalPausedSeconds,
     )
     return {
       id: s.id,
       taskItemId: s.taskItemId,
       mode: s.mode,
       startedAt: s.startedAt,
+      pausedAt: s.pausedAt,
+      totalPausedSeconds: s.totalPausedSeconds,
       plannedDurationSeconds: s.plannedDurationSeconds,
       remainingSeconds: Math.max(0, s.plannedDurationSeconds - elapsed),
       elapsedSeconds: elapsed,
@@ -177,14 +259,13 @@ export const useSessionsStore = defineStore('sessions', () => {
   }
 
   function incrementFocusCount(): number {
-    const current =
-      parseInt(localStorage.getItem(FOCUS_COUNT_KEY) ?? '0', 10) || 0
-    const next = current + 1
-    localStorage.setItem(FOCUS_COUNT_KEY, String(next))
-    return next
+    focusCount.value += 1
+    localStorage.setItem(FOCUS_COUNT_KEY, String(focusCount.value))
+    return focusCount.value
   }
 
   function resetFocusCount() {
+    focusCount.value = 0
     localStorage.removeItem(FOCUS_COUNT_KEY)
   }
 
@@ -199,12 +280,19 @@ export const useSessionsStore = defineStore('sessions', () => {
     remaining,
     progress,
     isRunning,
+    isPaused,
     starting,
     finishing,
+    pausing,
+    focusCount,
     fetchActive,
     start,
+    pause,
+    resume,
     interrupt,
+    skip,
     finishSession,
+    resetFocusCount,
     formatTime,
   }
 })
