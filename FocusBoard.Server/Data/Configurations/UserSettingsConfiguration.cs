@@ -10,14 +10,16 @@ public class UserSettingsConfiguration : IEntityTypeConfiguration<UserSettings>
     {
         builder.ToTable("UserSettings");
         builder.HasKey(s => s.Id);
-
-        // Singleton: всегда Id = 1
         builder.Property(s => s.Id).ValueGeneratedNever();
 
-        // Дефолтные значения на уровне БД — на случай, если запись создаётся вручную
         builder.Property(s => s.FocusDurationMinutes).HasDefaultValue(25);
         builder.Property(s => s.ShortBreakMinutes).HasDefaultValue(5);
         builder.Property(s => s.LongBreakMinutes).HasDefaultValue(15);
         builder.Property(s => s.SessionsBeforeLongBreak).HasDefaultValue(4);
+
+        builder.Property(s => s.WeekStartDay)
+               .HasConversion<string>()
+               .HasMaxLength(20)
+               .HasDefaultValue(WeekStartDay.Monday);
     }
 }

@@ -36,9 +36,23 @@ public class GetActiveSessionHandler(AppDbContext db, HybridCache cache)
             if (tracked is not null && tracked.Status == SessionStatus.Running)
             {
                 tracked.Status = SessionStatus.Interrupted;
-                tracked.EndedAt = staleDeadline;
-                var elapsed = (int)(staleDeadline - tracked.StartedAt).TotalSeconds;
-                tracked.ActualDurationSeconds = Math.Max(0, elapsed - tracked.TotalPausedSeconds);
+
+                if (tracked.PausedAt.HasValue)
+                {
+                    tracked.EndedAt = tracked.PausedAt.Value;
+                    var workedBeforePause =
+                        (int)(tracked.PausedAt.Value - tracked.StartedAt).TotalSeconds
+                        - tracked.TotalPausedSeconds;
+                    tracked.ActualDurationSeconds =
+                        Math.Clamp(workedBeforePause, 0, tracked.PlannedDurationSeconds);
+                }
+                else
+                {
+                    tracked.EndedAt = tracked.StartedAt.AddSeconds(tracked.PlannedDurationSeconds);
+                    tracked.ActualDurationSeconds =
+                        Math.Max(0, tracked.PlannedDurationSeconds - tracked.TotalPausedSeconds);
+                }
+
                 tracked.PausedAt = null;
                 await db.SaveChangesAsync(ct);
                 await cache.RemoveAsync(CacheKeys.SessionsActive, ct);

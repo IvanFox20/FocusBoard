@@ -1,4 +1,6 @@
-﻿namespace FocusBoard.Server.Features.Settings.UpdateSettings;
+﻿using FocusBoard.Server.Domain;
+
+namespace FocusBoard.Server.Features.Settings.UpdateSettings;
 
 public record SettingsDto(
     int FocusDurationMinutes,
@@ -6,4 +8,5 @@ public record SettingsDto(
     int LongBreakMinutes,
     int SessionsBeforeLongBreak,
     bool AutoStartBreak,
-    bool AutoStartNextFocus);
+    bool AutoStartNextFocus,
+    WeekStartDay WeekStartDay);

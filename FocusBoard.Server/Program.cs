@@ -16,6 +16,8 @@ using FocusBoard.Server.Features.Sessions.StartSession;
 using FocusBoard.Server.Features.Settings;
 using FocusBoard.Server.Features.Settings.GetSettings;
 using FocusBoard.Server.Features.Settings.UpdateSettings;
+using FocusBoard.Server.Features.Stats;
+using FocusBoard.Server.Features.Stats.GetStats;
 using FocusBoard.Server.Features.Tasks;
 using FocusBoard.Server.Features.Tasks.CreateTask;
 using FocusBoard.Server.Features.Tasks.DeleteTask;
@@ -98,6 +100,9 @@ builder.Services.AddScoped<CreateTaskHandler>();
 builder.Services.AddScoped<GetTasksHandler>();
 builder.Services.AddScoped<UpdateTaskHandler>();
 builder.Services.AddScoped<DeleteTaskHandler>();
+
+// Stats
+builder.Services.AddScoped<GetStatsHandler>();
 
 // ============================================================
 // 5. Swagger / OpenAPI
@@ -229,5 +234,6 @@ app.MapProjectsEndpoints();
 app.MapTasksEndpoints();
 app.MapSettingsEndpoints();
 app.MapSessionsEndpoints();
+app.MapStatsEndpoints();
 
 app.Run();

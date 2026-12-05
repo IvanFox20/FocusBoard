@@ -118,6 +118,14 @@ export const SESSION_MODE_ICONS: Record<SessionMode, string> = {
   LongBreak: '🌴',
 }
 
+export type WeekStartDay = 'Monday' | 'Saturday' | 'Sunday'
+
+export const WEEK_START_LABELS: Record<WeekStartDay, string> = {
+  Monday: 'Понедельник',
+  Saturday: 'Суббота',
+  Sunday: 'Воскресенье',
+}
+
 export interface SettingsDto {
   focusDurationMinutes: number
   shortBreakMinutes: number
@@ -125,6 +133,7 @@ export interface SettingsDto {
   sessionsBeforeLongBreak: number
   autoStartBreak: boolean
   autoStartNextFocus: boolean
+  weekStartDay: WeekStartDay 
 }
 
 export interface UpdateSettingsRequest {
@@ -134,6 +143,7 @@ export interface UpdateSettingsRequest {
   sessionsBeforeLongBreak: number
   autoStartBreak: boolean
   autoStartNextFocus: boolean
+  weekStartDay: WeekStartDay  
 }
 
 export interface SessionDto {
@@ -164,4 +174,41 @@ export interface ActiveSessionDto {
 export interface StartSessionRequest {
   taskItemId: number | null
   mode: SessionMode
+}
+
+// ============================================================
+// Stats
+// ============================================================
+
+export type StatsPeriod = 'week' | 'month' | 'year'
+
+export const STATS_PERIOD_LABELS: Record<StatsPeriod, string> = {
+  week: 'Неделя',
+  month: 'Месяц',
+  year: 'Год',
+}
+
+export interface StatsSegmentDto {
+  projectId: number | null
+  projectName: string
+  projectColor: string
+  seconds: number
+}
+
+export interface StatsBucketDto {
+  label: string
+  from: string
+  to: string
+  totalSeconds: number
+  segments: StatsSegmentDto[]
+}
+
+export interface GetStatsResponse {
+  period: StatsPeriod
+  from: string
+  to: string
+  totalFocusSeconds: number
+  dayStreak: number
+  daysAccessed: number
+  buckets: StatsBucketDto[]
 }

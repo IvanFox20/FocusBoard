@@ -74,4 +74,26 @@ public class GetSettingsHandlerTests : IDisposable
         var count = await _testDb.Db.UserSettings.CountAsync();
         Assert.Equal(1, count);
     }
+
+    [Fact]
+    public async Task Handle_returns_week_start_day_from_settings()
+    {
+        _testDb.Db.UserSettings.Add(new UserSettings
+        {
+            WeekStartDay = WeekStartDay.Sunday
+        });
+        await _testDb.Db.SaveChangesAsync();
+
+        var dto = await _handler.Handle(CancellationToken.None);
+
+        Assert.Equal(WeekStartDay.Sunday, dto.WeekStartDay);
+    }
+
+    [Fact]
+    public async Task Handle_returns_monday_as_default_week_start_day()
+    {
+        var dto = await _handler.Handle(CancellationToken.None);
+
+        Assert.Equal(WeekStartDay.Monday, dto.WeekStartDay);
+    }
 }

@@ -22,6 +22,7 @@ public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
         settings.SessionsBeforeLongBreak = request.SessionsBeforeLongBreak;
         settings.AutoStartBreak = request.AutoStartBreak;
         settings.AutoStartNextFocus = request.AutoStartNextFocus;
+        settings.WeekStartDay = request.WeekStartDay;
 
         await db.SaveChangesAsync(ct);
 
@@ -33,6 +34,7 @@ public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
             settings.LongBreakMinutes,
             settings.SessionsBeforeLongBreak,
             settings.AutoStartBreak,
-            settings.AutoStartNextFocus);
+            settings.AutoStartNextFocus,
+            settings.WeekStartDay);
     }
 }

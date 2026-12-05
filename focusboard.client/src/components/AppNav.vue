@@ -11,6 +11,7 @@ import MiniTimer from '@/components/MiniTimer.vue'
       <div class="links">
         <RouterLink to="/tasks">Задачи</RouterLink>
         <RouterLink to="/projects">Проекты</RouterLink>
+        <RouterLink to="/stats">Статистика</RouterLink>
         <RouterLink to="/settings">Настройки</RouterLink>
       </div>
     </div>

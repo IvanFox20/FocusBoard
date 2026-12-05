@@ -180,6 +180,13 @@ namespace FocusBoard.Server.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(5);
 
+                    b.Property<string>("WeekStartDay")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Monday");
+
                     b.HasKey("Id");
 
                     b.ToTable("UserSettings", (string)null);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import type { SettingsDto, UpdateSettingsRequest } from '@/types'
+import type { SettingsDto, UpdateSettingsRequest, WeekStartDay} from '@/types'
+import { WEEK_START_LABELS } from '@/types'
 
 const props = defineProps<{
   initial: SettingsDto
@@ -18,6 +19,7 @@ const form = ref<UpdateSettingsRequest>({
   sessionsBeforeLongBreak: props.initial.sessionsBeforeLongBreak,
   autoStartBreak: props.initial.autoStartBreak,
   autoStartNextFocus: props.initial.autoStartNextFocus,
+  weekStartDay: props.initial.weekStartDay,   
 })
 
 watch(
@@ -30,6 +32,7 @@ watch(
       sessionsBeforeLongBreak: val.sessionsBeforeLongBreak,
       autoStartBreak: val.autoStartBreak,
       autoStartNextFocus: val.autoStartNextFocus,
+      weekStartDay: val.weekStartDay,  
     }
   },
 )
@@ -84,6 +87,20 @@ function handleSubmit() {
                min="1"
                max="12"
                :disabled="busy" />
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Статистика</legend>
+      <div class="field">
+        <label for="week-start">Начало недели</label>
+        <select id="week-start"
+                v-model="form.weekStartDay"
+                :disabled="busy">
+          <option v-for="(label, value) in WEEK_START_LABELS" :key="value" :value="value">
+            {{ label }}
+          </option>
+        </select>
       </div>
     </fieldset>
 
@@ -148,7 +165,8 @@ function handleSubmit() {
       color: #334155;
     }
 
-    .field input[type='number'] {
+    .field input[type='number'],
+    .field select {
       width: 100px;
       padding: 0.5rem;
       border: 1px solid #cbd5e1;
@@ -160,7 +178,8 @@ function handleSubmit() {
       -webkit-text-fill-color: #1e293b !important;
     }
 
-      .field input[type='number']:focus {
+      .field input[type='number']:focus,
+      .field select:focus {
         outline: none;
         border-color: #6366f1;
         box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);

@@ -14,3 +14,9 @@ public enum SessionStatus
     Interrupted,
     Skipped
 }
+public enum WeekStartDay
+{
+    Monday,
+    Saturday,
+    Sunday
+}
