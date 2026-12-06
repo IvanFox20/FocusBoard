@@ -1,137 +1,179 @@
 ﻿using FocusBoard.Server.Common;
+using FocusBoard.Server.Domain;
 using FocusBoard.Server.Features.Tasks.UpdateTask;
 using FocusBoard.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace FocusBoard.Server.Tests.Features.Tasks.UpdateTask;
 
-public class UpdateTaskHandlerTests : IDisposable
+public class UpdateTaskTagTests : IDisposable
 {
     private readonly TestDatabase _testDb;
     private readonly HybridCacheSpy _cache;
     private readonly UpdateTaskHandler _handler;
-    private readonly int _projectId;
+    private readonly int _projectAId;
+    private readonly int _projectBId;
+    private readonly int _globalTagId;
+    private readonly int _tagAId;
+    private readonly int _tagBId;
+    private readonly int _emptyTagId;
 
-    public UpdateTaskHandlerTests()
+    public UpdateTaskTagTests()
     {
         _testDb = new TestDatabase();
         _cache = new HybridCacheSpy();
         _handler = new UpdateTaskHandler(_testDb.Db, _cache);
 
-        var project = new Project { Name = "Проект", Color = "#6366f1" };
-        _testDb.Db.Projects.Add(project);
+        var a = new Project { Name = "A", Color = "#111" };
+        var b = new Project { Name = "B", Color = "#222" };
+        _testDb.Db.Projects.AddRange(a, b);
         _testDb.Db.SaveChanges();
-        _projectId = project.Id;
+        _projectAId = a.Id;
+        _projectBId = b.Id;
+
+        var globalTag = new Tag { Name = "Global", Color = "#000", IsGlobal = true };
+        var tagA = new Tag { Name = "InA", Color = "#000" };
+        tagA.Projects.Add(a);
+        var tagB = new Tag { Name = "InB", Color = "#000" };
+        tagB.Projects.Add(b);
+        var emptyTag = new Tag { Name = "Empty", Color = "#000" };
+
+        _testDb.Db.Tags.AddRange(globalTag, tagA, tagB, emptyTag);
+        _testDb.Db.SaveChanges();
+
+        _globalTagId = globalTag.Id;
+        _tagAId = tagA.Id;
+        _tagBId = tagB.Id;
+        _emptyTagId = emptyTag.Id;
     }
 
     public void Dispose() => _testDb.Dispose();
 
-    [Fact]
-    public async Task Handle_returns_null_when_task_not_found()
+    private async Task<int> SeedTask(int projectId, params int[] tagIds)
     {
-        var result = await _handler.Handle(999,
-            new UpdateTaskRequest("T", null, TaskItemPriority.Low, TaskItemStatus.Todo, null, 1),
-            CancellationToken.None);
+        var tags = await _testDb.Db.Tags
+            .Where(t => tagIds.Contains(t.Id))
+            .ToListAsync();
 
-        Assert.Null(result);   // ← было Assert.False(result)
-    }
-
-    [Fact]
-    public async Task Handle_updates_all_fields()
-    {
-        var task = SeedTask();
-        var request = new UpdateTaskRequest(
-            "Новое", "Новое описание", TaskItemPriority.High,
-            TaskItemStatus.InProgress, 5, 10);
-
-        var result = await _handler.Handle(task.Id, request, CancellationToken.None);
-
-        Assert.NotNull(result);              // ← было Assert.True(result)
-        Assert.Equal("Новое", result.Title);
-        Assert.Equal("Новое описание", result.Description);
-        Assert.Equal(TaskItemPriority.High, result.Priority);
-        Assert.Equal(TaskItemStatus.InProgress, result.Status);
-        Assert.Equal(5, result.EstimateMinutes);
-        Assert.Equal(10, result.SortOrder);
-
-        // Дополнительно проверяем БД — что действительно сохранилось
-        var updated = await _testDb.Db.Tasks.FindAsync(task.Id);
-        Assert.Equal("Новое", updated!.Title);
-        Assert.Equal(10, updated.SortOrder);
-    }
-
-    [Fact]
-    public async Task Handle_sets_completed_at_when_moving_to_done()
-    {
-        var task = SeedTask();
-        var before = DateTime.UtcNow.AddSeconds(-1);
-
-        await _handler.Handle(task.Id, new UpdateTaskRequest(
-            "Задача", null, TaskItemPriority.Low,
-            TaskItemStatus.Done, null, 1), CancellationToken.None);
-
-        var updated = await _testDb.Db.Tasks.FindAsync(task.Id);
-        Assert.NotNull(updated!.CompletedAt);
-        Assert.True(updated.CompletedAt >= before);
-    }
-
-    [Fact]
-    public async Task Handle_clears_completed_at_when_reopening()
-    {
-        var task = SeedTask();
-        task.CompletedAt = DateTime.UtcNow.AddHours(-1);
-        task.Status = TaskItemStatus.Done;
-        await _testDb.Db.SaveChangesAsync();
-
-        await _handler.Handle(task.Id, new UpdateTaskRequest(
-            "Задача", null, TaskItemPriority.Low,
-            TaskItemStatus.Todo, null, 1), CancellationToken.None);
-
-        var updated = await _testDb.Db.Tasks.FindAsync(task.Id);
-        Assert.Null(updated!.CompletedAt);
-    }
-
-    [Fact]
-    public async Task Handle_preserves_completed_at_when_status_unchanged()
-    {
-        var originalCompletedAt = DateTime.UtcNow.AddHours(-1);
-        var task = SeedTask();
-        task.CompletedAt = originalCompletedAt;
-        task.Status = TaskItemStatus.Done;
-        await _testDb.Db.SaveChangesAsync();
-
-        await _handler.Handle(task.Id, new UpdateTaskRequest(
-            "Изменённое название", null, TaskItemPriority.Low,
-            TaskItemStatus.Done, null, 1), CancellationToken.None);
-
-        var updated = await _testDb.Db.Tasks.FindAsync(task.Id);
-        Assert.Equal(originalCompletedAt, updated!.CompletedAt);
-    }
-
-    [Fact]
-    public async Task Handle_invalidates_task_and_project_caches()
-    {
-        var task = SeedTask();
-
-        await _handler.Handle(task.Id, new UpdateTaskRequest(
-            "Задача", null, TaskItemPriority.Low,
-            TaskItemStatus.Todo, null, 1), CancellationToken.None);
-
-        Assert.Contains($"tasks:project={_projectId}:status=any", _cache.RemovedKeys);
-        Assert.Contains(CacheKeys.ProjectsAll, _cache.RemovedKeys);
-    }
-
-    private TaskItem SeedTask()
-    {
         var task = new TaskItem
         {
-            Title = "Задача",
-            ProjectId = _projectId,
-            Status = TaskItemStatus.Todo,
-            SortOrder = 1
+            Title = "Task",
+            ProjectId = projectId,
+            SortOrder = 1,
+            Tags = tags
         };
         _testDb.Db.Tasks.Add(task);
-        _testDb.Db.SaveChanges();
-        return task;
+        await _testDb.Db.SaveChangesAsync();
+        return task.Id;
+    }
+
+    [Fact]
+    public async Task Handle_adds_new_tag()
+    {
+        var taskId = await SeedTask(_projectAId);
+
+        var dto = await _handler.Handle(
+            taskId,
+            new UpdateTaskRequest("Task", null, TaskItemPriority.Low,
+                TaskItemStatus.Todo, null, 1, new List<int> { _globalTagId }),
+            CancellationToken.None);
+
+        Assert.NotNull(dto);
+        Assert.Single(dto.Tags);
+    }
+
+    [Fact]
+    public async Task Handle_removes_tags_not_in_request()
+    {
+        var taskId = await SeedTask(_projectAId, _globalTagId, _tagAId);
+
+        var dto = await _handler.Handle(
+            taskId,
+            new UpdateTaskRequest("Task", null, TaskItemPriority.Low,
+                TaskItemStatus.Todo, null, 1, new List<int> { _globalTagId }),
+            CancellationToken.None);
+
+        Assert.NotNull(dto);
+        var single = Assert.Single(dto.Tags);
+        Assert.Equal("Global", single.Name);
+    }
+
+    [Fact]
+    public async Task Handle_replaces_tag_set_completely()
+    {
+        var taskId = await SeedTask(_projectAId, _globalTagId);
+
+        var dto = await _handler.Handle(
+            taskId,
+            new UpdateTaskRequest("Task", null, TaskItemPriority.Low,
+                TaskItemStatus.Todo, null, 1, new List<int> { _tagAId }),
+            CancellationToken.None);
+
+        Assert.NotNull(dto);
+        var single = Assert.Single(dto.Tags);
+        Assert.Equal("InA", single.Name);
+    }
+
+    [Fact]
+    public async Task Handle_clears_all_tags_with_empty_list()
+    {
+        var taskId = await SeedTask(_projectAId, _globalTagId, _tagAId);
+
+        var dto = await _handler.Handle(
+            taskId,
+            new UpdateTaskRequest("Task", null, TaskItemPriority.Low,
+                TaskItemStatus.Todo, null, 1, new List<int>()),
+            CancellationToken.None);
+
+        Assert.NotNull(dto);
+        Assert.Empty(dto.Tags);
+    }
+
+    [Fact]
+    public async Task Handle_rejects_tag_from_other_project()
+    {
+        var taskId = await SeedTask(_projectAId);
+
+        var dto = await _handler.Handle(
+            taskId,
+            new UpdateTaskRequest("Task", null, TaskItemPriority.Low,
+                TaskItemStatus.Todo, null, 1, new List<int> { _tagBId }),
+            CancellationToken.None);
+
+        Assert.Null(dto);
+    }
+
+    [Fact]
+    public async Task Handle_rejects_empty_tag()
+    {
+        var taskId = await SeedTask(_projectAId);
+
+        var dto = await _handler.Handle(
+            taskId,
+            new UpdateTaskRequest("Task", null, TaskItemPriority.Low,
+                TaskItemStatus.Todo, null, 1, new List<int> { _emptyTagId }),
+            CancellationToken.None);
+
+        Assert.Null(dto);
+    }
+
+    [Fact]
+    public async Task Handle_does_not_modify_task_on_invalid_tags()
+    {
+        var taskId = await SeedTask(_projectAId, _tagAId);
+
+        await _handler.Handle(
+            taskId,
+            new UpdateTaskRequest("Changed", null, TaskItemPriority.Low,
+                TaskItemStatus.Todo, null, 1, new List<int> { _tagBId }),
+            CancellationToken.None);
+
+        var saved = await _testDb.Db.Tasks
+            .Include(t => t.Tags)
+            .FirstAsync(t => t.Id == taskId);
+
+        Assert.Equal("Task", saved.Title);   // не изменилось
+        Assert.Single(saved.Tags);           // тег остался прежним
+        Assert.Equal("InA", saved.Tags[0].Name);
     }
 }

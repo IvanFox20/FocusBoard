@@ -1,4 +1,5 @@
 ﻿using FluentValidation.TestHelper;
+using FocusBoard.Server.Domain;
 using FocusBoard.Server.Features.Tasks.UpdateTask;
 
 namespace FocusBoard.Server.Tests.Features.Tasks.UpdateTask;
@@ -12,7 +13,8 @@ public class UpdateTaskValidatorTests
     {
         var request = new UpdateTaskRequest(
             "Задача", null, TaskItemPriority.Medium,
-            TaskItemStatus.Todo, null, SortOrder: -1);
+            TaskItemStatus.Todo, null, SortOrder: -1,
+            TagIds: new List<int>());
 
         var result = _validator.TestValidate(request);
 
@@ -24,7 +26,8 @@ public class UpdateTaskValidatorTests
     {
         var request = new UpdateTaskRequest(
             "Задача", null, TaskItemPriority.Medium,
-            (TaskItemStatus)999, null, SortOrder: 1);
+            (TaskItemStatus)999, null, SortOrder: 1,
+            TagIds: new List<int>());
 
         var result = _validator.TestValidate(request);
 
@@ -36,10 +39,50 @@ public class UpdateTaskValidatorTests
     {
         var request = new UpdateTaskRequest(
             "Задача", "Описание", TaskItemPriority.High,
-            TaskItemStatus.Done, 2, SortOrder: 1);
+            TaskItemStatus.Done, 2, SortOrder: 1,
+            TagIds: new List<int> { 1, 2 });
 
         var result = _validator.TestValidate(request);
 
         result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Should_pass_for_request_without_tags()
+    {
+        var request = new UpdateTaskRequest(
+            "Задача", null, TaskItemPriority.Low,
+            TaskItemStatus.Todo, null, SortOrder: 1,
+            TagIds: new List<int>());
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Should_fail_for_duplicate_tag_ids()
+    {
+        var request = new UpdateTaskRequest(
+            "Задача", null, TaskItemPriority.Medium,
+            TaskItemStatus.Todo, null, SortOrder: 1,
+            TagIds: new List<int> { 1, 1 });
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.TagIds);
+    }
+
+    [Fact]
+    public void Should_fail_for_non_positive_tag_id()
+    {
+        var request = new UpdateTaskRequest(
+            "Задача", null, TaskItemPriority.Medium,
+            TaskItemStatus.Todo, null, SortOrder: 1,
+            TagIds: new List<int> { 0 });
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrors();
     }
 }

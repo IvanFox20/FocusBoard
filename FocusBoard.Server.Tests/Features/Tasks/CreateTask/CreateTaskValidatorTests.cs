@@ -1,4 +1,5 @@
 ﻿using FluentValidation.TestHelper;
+using FocusBoard.Server.Domain;
 using FocusBoard.Server.Features.Tasks.CreateTask;
 
 namespace FocusBoard.Server.Tests.Features.Tasks.CreateTask;
@@ -10,12 +11,13 @@ public class CreateTaskValidatorTests
     [Theory]
     [InlineData("", 1)]
     [InlineData("   ", 1)]
-    [InlineData("Задача", 0)]      // ProjectId > 0
+    [InlineData("Задача", 0)]
     [InlineData("Задача", -1)]
     public void Should_fail_for_invalid_title_or_project(string title, int projectId)
     {
         var request = new CreateTaskRequest(
-            title, null, TaskItemPriority.Medium, null, projectId);
+            title, null, TaskItemPriority.Medium, null, projectId,
+            TagIds: new List<int>());
 
         var result = _validator.TestValidate(request);
 
@@ -32,7 +34,8 @@ public class CreateTaskValidatorTests
     public void Should_fail_for_non_positive_estimate(int estimate)
     {
         var request = new CreateTaskRequest(
-            "Задача", null, TaskItemPriority.Medium, estimate, 1);
+            "Задача", null, TaskItemPriority.Medium, estimate, 1,
+            TagIds: new List<int>());
 
         var result = _validator.TestValidate(request);
 
@@ -43,7 +46,8 @@ public class CreateTaskValidatorTests
     public void Should_pass_when_estimate_is_null()
     {
         var request = new CreateTaskRequest(
-            "Задача", null, TaskItemPriority.Medium, null, 1);
+            "Задача", null, TaskItemPriority.Medium, null, 1,
+            TagIds: new List<int>());
 
         var result = _validator.TestValidate(request);
 
@@ -54,7 +58,8 @@ public class CreateTaskValidatorTests
     public void Should_fail_for_invalid_priority_enum()
     {
         var request = new CreateTaskRequest(
-            "Задача", null, (TaskItemPriority)999, null, 1);
+            "Задача", null, (TaskItemPriority)999, null, 1,
+            TagIds: new List<int>());
 
         var result = _validator.TestValidate(request);
 
@@ -62,13 +67,50 @@ public class CreateTaskValidatorTests
     }
 
     [Fact]
-    public void Should_pass_for_valid_request()
+    public void Should_pass_for_valid_request_with_tags()
     {
         var request = new CreateTaskRequest(
-            "Прочитать главу", "Описание", TaskItemPriority.High, 3, 1);
+            "Прочитать главу", "Описание", TaskItemPriority.High, 3, 1,
+            TagIds: new List<int> { 1, 2 });
 
         var result = _validator.TestValidate(request);
 
         result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Should_pass_for_valid_request_without_tags()
+    {
+        var request = new CreateTaskRequest(
+            "Прочитать главу", "Описание", TaskItemPriority.High, 3, 1,
+            TagIds: new List<int>());
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Should_fail_for_duplicate_tag_ids()
+    {
+        var request = new CreateTaskRequest(
+            "Задача", null, TaskItemPriority.Medium, null, 1,
+            TagIds: new List<int> { 1, 1 });
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.TagIds);
+    }
+
+    [Fact]
+    public void Should_fail_for_non_positive_tag_id()
+    {
+        var request = new CreateTaskRequest(
+            "Задача", null, TaskItemPriority.Medium, null, 1,
+            TagIds: new List<int> { 0 });
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrors();
     }
 }

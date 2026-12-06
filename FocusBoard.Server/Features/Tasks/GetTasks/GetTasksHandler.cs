@@ -24,7 +24,7 @@ public class GetTasksHandler(AppDbContext db, HybridCache cache)
 
             return await query
                 .OrderBy(t => t.SortOrder)
-                .ThenByDescending(t => t.CreatedAt)
+                .ThenByDescending(t => t.Id)
                 .Select(t => new TaskItemDto(
                     t.Id,
                     t.Title,
