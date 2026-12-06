@@ -13,8 +13,9 @@
         public int ProjectId { get; set; }
         public Project Project { get; set; } = null!;
 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        public DateTime? CompletedAt { get; set; }
+        public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+        public DateTimeOffset? CompletedAt { get; set; }
         public List<PomodoroSession> PomodoroSessions { get; set; } = new();
+        public List<Tag> Tags { get; set; } = new();
     }
 }

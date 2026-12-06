@@ -55,7 +55,7 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function toggleStatus(task: TaskItemDto) {
-    const newStatus: TaskItemStatus = task.status === 'Done' ? 'Todo' : 'Done'
+  const newStatus: TaskItemStatus = task.status === 'Done' ? 'Todo' : 'Done'
     return update(task.id, {
       title: task.title,
       description: task.description,
@@ -63,6 +63,7 @@ export const useTasksStore = defineStore('tasks', () => {
       status: newStatus,
       estimateMinutes: task.estimateMinutes,
       sortOrder: task.sortOrder,
+      tagIds: task.tags.map((t) => t.id), 
     })
   }
 

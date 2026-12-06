@@ -51,6 +51,21 @@ public static class CacheKeys
     public static string TagsByProject(int? projectId)
         => $"tags:project={projectId?.ToString() ?? "any"}";
 
+    /// <summary>
+    /// Инвалидирует все кэши тегов. Простой и надёжный способ — не
+    /// отслеживать, какие проекты затронул тег.
+    /// </summary>
+    public static async Task InvalidateAllTags(
+        HybridCache cache,
+        IEnumerable<int> projectIds,
+        CancellationToken ct)
+    {
+        await cache.RemoveAsync(TagsAll, ct);
+        await cache.RemoveAsync(TagsByProject(null), ct);
+        foreach (var pid in projectIds)
+            await cache.RemoveAsync(TagsByProject(pid), ct);
+    }
+
     // ============================================================
     // Статистика
     // ============================================================

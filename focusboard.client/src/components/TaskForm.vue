@@ -6,9 +6,11 @@ import type {
     TaskItemPriority,
 } from '@/types'
 import { PRIORITY_LABELS, TASK_ITEM_PRIORITIES } from '@/types'
+import TagSelector from '@/components/TagSelector.vue'
 
 const props = defineProps<{
     initial?: TaskItemDto
+    projectId: number
     busy?: boolean
     submitLabel?: string
 }>()
@@ -24,6 +26,9 @@ const priority = ref<TaskItemPriority>(props.initial?.priority ?? 'Medium')
 const estimate = ref<number | '' | null>(
     props.initial?.estimateMinutes ?? null,
 )
+const tagIds = ref<number[]>(
+    props.initial?.tags?.map((t) => t.id) ?? [],
+)
 const localError = ref<string | null>(null)
 
 watch(
@@ -33,6 +38,7 @@ watch(
       description.value = val?.description ?? ''
       priority.value = val?.priority ?? 'Medium'
       estimate.value = val?.estimateMinutes ?? null
+      tagIds.value = val?.tags?.map((t) => t.id) ?? []
     },
 )
 
@@ -59,6 +65,7 @@ function handleSubmit() {
       description: description.value.trim() || null,
       priority: priority.value,
       estimateMinutes: estimateValue,
+      tagIds: tagIds.value,
     })
 }
 </script>
@@ -108,14 +115,20 @@ function handleSubmit() {
                placeholder="например, 100"
                :disabled="busy" />
       </div>
-      <div class="field actions">
-        <button type="submit" :disabled="busy">
-          {{ busy ? '...' : (submitLabel ?? 'Сохранить') }}
-        </button>
-        <button type="button" :disabled="busy" @click="emit('cancel')">
-          Отмена
-        </button>
-      </div>
+    </div>
+
+    <div class="field">
+      <label>Теги</label>
+      <TagSelector v-model="tagIds" :project-id="projectId" />
+    </div>
+
+    <div class="row actions">
+      <button type="submit" :disabled="busy">
+        {{ busy ? '...' : (submitLabel ?? 'Сохранить') }}
+      </button>
+      <button type="button" :disabled="busy" @click="emit('cancel')">
+        Отмена
+      </button>
     </div>
 
     <p v-if="localError" class="error">{{ localError }}</p>
@@ -140,6 +153,10 @@ function handleSubmit() {
     gap: 0.75rem;
     flex-wrap: wrap;
   }
+
+    .row.actions {
+      justify-content: flex-start;
+    }
 
   .field {
     display: flex;
@@ -186,34 +203,26 @@ function handleSubmit() {
         box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
       }
 
-    .field.actions {
-      flex-direction: row;
-      align-items: flex-end;
-      flex: 0 0 auto;
-      min-width: auto;
+  .row.actions button {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 4px;
+    background: #6366f1;
+    color: white;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-family: inherit;
+  }
+
+    .row.actions button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
-      .field.actions button {
-        padding: 0.5rem 1rem;
-        border: none;
-        border-radius: 4px;
-        background: #6366f1;
-        color: white;
-        cursor: pointer;
-        font-size: 0.875rem;
-        white-space: nowrap;
-        font-family: inherit;
-      }
-
-        .field.actions button:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        .field.actions button[type='button'] {
-          background: #e2e8f0;
-          color: #334155;
-        }
+    .row.actions button[type='button'] {
+      background: #e2e8f0;
+      color: #334155;
+    }
 
   .error {
     color: #dc2626;
@@ -224,10 +233,6 @@ function handleSubmit() {
   @media (max-width: 700px) {
     .row {
       flex-direction: column;
-    }
-
-    .field.actions {
-      flex-direction: row;
     }
   }
 </style>

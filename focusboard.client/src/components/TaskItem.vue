@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TaskItemDto } from '@/types'
 import { PRIORITY_LABELS, STATUS_LABELS } from '@/types'
+import TagChip from '@/components/TagChip.vue'
 
 defineProps<{
     task: TaskItemDto
@@ -32,6 +33,11 @@ function formatTracked(seconds: number | undefined | null): string {
       <div v-if="task.description" class="description">
         {{ task.description }}
       </div>
+
+      <div v-if="task.tags.length > 0" class="tags-row">
+        <TagChip v-for="tag in task.tags" :key="tag.id" :tag="tag" />
+      </div>
+
       <div class="meta">
         <span :class="['priority', task.priority.toLowerCase()]">
           {{ PRIORITY_LABELS[task.priority] }}
@@ -103,6 +109,13 @@ function formatTracked(seconds: number | undefined | null): string {
     word-break: break-word;
   }
 
+  .tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-top: 0.375rem;
+  }
+
   .meta {
     display: flex;
     gap: 0.5rem;
@@ -137,8 +150,9 @@ function formatTracked(seconds: number | undefined | null): string {
     color: #64748b;
   }
 
-  .estimate {
+  .tracked {
     color: #64748b;
+    font-variant-numeric: tabular-nums;
   }
 
   .actions {
@@ -162,24 +176,6 @@ function formatTracked(seconds: number | undefined | null): string {
       border-color: #16a34a;
     }
 
-  .delete {
-    padding: 0.25rem 0.5rem;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    font-size: 1rem;
-  }
-
-  .tracked {
-    color: #64748b;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .delete:hover {
-    background: #f1f5f9;
-    border-radius: 4px;
-  }
-
   .edit-btn {
     padding: 0.25rem 0.5rem;
     border: 1px solid #e2e8f0;
@@ -193,5 +189,18 @@ function formatTracked(seconds: number | undefined | null): string {
     .edit-btn:hover {
       background: #eef2ff;
       border-color: #6366f1;
+    }
+
+  .delete {
+    padding: 0.25rem 0.5rem;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+
+    .delete:hover {
+      background: #f1f5f9;
+      border-radius: 4px;
     }
 </style>

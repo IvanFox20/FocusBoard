@@ -41,7 +41,10 @@ public class GetTasksHandler(AppDbContext db, HybridCache cache)
                         .Count(s => s.Mode == SessionMode.Focus
                                     && s.Status == SessionStatus.Completed),
                     t.SortOrder,
-                    t.ProjectId))
+                    t.ProjectId,
+                    t.Tags
+                        .Select(tag => new TagDto(tag.Id, tag.Name, tag.Color, tag.IsGlobal))
+                        .ToList()))
                 .ToListAsync(token);
         }, cancellationToken: ct);
     }

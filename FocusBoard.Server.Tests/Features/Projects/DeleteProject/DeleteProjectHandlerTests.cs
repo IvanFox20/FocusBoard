@@ -76,4 +76,80 @@ public class DeleteProjectHandlerTests : IDisposable
         foreach (var key in expectedTaskKeys)
             Assert.Contains(key, _cache.RemovedKeys);
     }
+
+    [Fact]
+    public async Task Handle_does_not_delete_tags_bound_to_project()
+    {
+        var project = new Project { Name = "A", Color = "#000" };
+        _testDb.Db.Projects.Add(project);
+
+        var tag = new Tag { Name = "T", Color = "#000" };
+        tag.Projects.Add(project);
+        _testDb.Db.Tags.Add(tag);
+
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(project.Id, CancellationToken.None);
+
+        var saved = await _testDb.Db.Tags
+            .Include(t => t.Projects)
+            .FirstAsync();
+
+        Assert.Equal("T", saved.Name);
+        Assert.False(saved.IsGlobal);
+        Assert.Empty(saved.Projects);   // стал «пустым»
+    }
+
+    [Fact]
+    public async Task Handle_keeps_tag_shared_with_other_projects()
+    {
+        var p1 = new Project { Name = "A", Color = "#000" };
+        var p2 = new Project { Name = "B", Color = "#111" };
+        _testDb.Db.Projects.AddRange(p1, p2);
+
+        var tag = new Tag { Name = "T", Color = "#000" };
+        tag.Projects.AddRange(new[] { p1, p2 });
+        _testDb.Db.Tags.Add(tag);
+
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(p1.Id, CancellationToken.None);
+
+        var saved = await _testDb.Db.Tags
+            .Include(t => t.Projects)
+            .FirstAsync();
+
+        Assert.Single(saved.Projects);
+        Assert.Equal(p2.Id, saved.Projects[0].Id);
+    }
+
+    [Fact]
+    public async Task Handle_invalidates_tags_cache()
+    {
+        var project = new Project { Name = "A", Color = "#000" };
+        _testDb.Db.Projects.Add(project);
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(project.Id, CancellationToken.None);
+
+        Assert.Contains(CacheKeys.TagsAll, _cache.RemovedKeys);
+    }
+
+    [Fact]
+    public async Task Handle_does_not_delete_global_tags()
+    {
+        var project = new Project { Name = "A", Color = "#000" };
+        _testDb.Db.Projects.Add(project);
+
+        var globalTag = new Tag { Name = "Global", Color = "#000", IsGlobal = true };
+        _testDb.Db.Tags.Add(globalTag);
+
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(project.Id, CancellationToken.None);
+
+        var saved = await _testDb.Db.Tags.FirstAsync();
+        Assert.Equal("Global", saved.Name);
+        Assert.True(saved.IsGlobal);
+    }
 }

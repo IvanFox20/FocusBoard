@@ -19,6 +19,11 @@ using FocusBoard.Server.Features.Settings.GetSettings;
 using FocusBoard.Server.Features.Settings.UpdateSettings;
 using FocusBoard.Server.Features.Stats;
 using FocusBoard.Server.Features.Stats.GetStats;
+using FocusBoard.Server.Features.Tags;
+using FocusBoard.Server.Features.Tags.CreateTag;
+using FocusBoard.Server.Features.Tags.DeleteTag;
+using FocusBoard.Server.Features.Tags.GetTags;
+using FocusBoard.Server.Features.Tags.UpdateTag;
 using FocusBoard.Server.Features.Tasks;
 using FocusBoard.Server.Features.Tasks.CreateTask;
 using FocusBoard.Server.Features.Tasks.DeleteTask;
@@ -102,6 +107,12 @@ builder.Services.AddScoped<CreateTaskHandler>();
 builder.Services.AddScoped<GetTasksHandler>();
 builder.Services.AddScoped<UpdateTaskHandler>();
 builder.Services.AddScoped<DeleteTaskHandler>();
+
+// Tags
+builder.Services.AddScoped<GetTagsHandler>();
+builder.Services.AddScoped<CreateTagHandler>();
+builder.Services.AddScoped<UpdateTagHandler>();
+builder.Services.AddScoped<DeleteTagHandler>();
 
 // Stats
 builder.Services.AddScoped<GetStatsHandler>();
@@ -236,6 +247,7 @@ app.MapProjectsEndpoints();
 app.MapTasksEndpoints();
 app.MapSettingsEndpoints();
 app.MapSessionsEndpoints();
+app.MapTagsEndpoints();
 app.MapStatsEndpoints();
 
 app.Run();

@@ -2,6 +2,7 @@
 
 namespace FocusBoard.Server.Features.Tasks.CreateTask;
 
+public record TagDto(int Id, string Name, string Color, bool IsGlobal);
 public record TaskItemDto(
     int Id,
     string Title,
@@ -12,4 +13,5 @@ public record TaskItemDto(
     int TrackedSeconds,
     int CompletedSessionsCount,
     int SortOrder,
-    int ProjectId);
+    int ProjectId,
+    List<TagDto> Tags);

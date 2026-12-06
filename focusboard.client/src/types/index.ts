@@ -63,6 +63,7 @@ export interface CreateTaskRequest {
   priority: TaskItemPriority
   estimateMinutes?: number | null
   projectId: number
+  tagIds: number[]
 }
 
 export interface UpdateTaskRequest {
@@ -72,6 +73,7 @@ export interface UpdateTaskRequest {
   status: TaskItemStatus
   estimateMinutes?: number | null
   sortOrder: number
+  tagIds: number[]
 }
 
 export interface GetTasksRequest {
@@ -86,10 +88,11 @@ export interface TaskItemDto {
   priority: TaskItemPriority
   status: TaskItemStatus
   estimateMinutes: number | null
-  trackedSeconds: number           
+  trackedSeconds: number
   completedSessionsCount: number
   sortOrder: number
   projectId: number
+  tags: TagDto[]
 }
 
 export interface TaskFormPayload {
@@ -97,6 +100,7 @@ export interface TaskFormPayload {
   description: string | null
   priority: TaskItemPriority
   estimateMinutes: number | null
+  tagIds: number[]
 }
 
 // ============================================================
@@ -213,4 +217,30 @@ export interface GetStatsResponse {
   dayStreak: number
   daysAccessed: number
   buckets: StatsBucketDto[]
+}
+
+// ============================================================
+// Tags
+// ============================================================
+
+export interface TagDto {
+  id: number
+  name: string
+  color: string
+  isGlobal: boolean
+  projectIds: number[]
+}
+
+export interface CreateTagRequest {
+  name: string
+  color: string
+  isGlobal: boolean
+  projectIds: number[]
+}
+
+export interface UpdateTagRequest {
+  name: string
+  color: string
+  isGlobal: boolean
+  projectIds: number[]
 }

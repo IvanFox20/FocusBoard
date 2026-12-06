@@ -126,17 +126,17 @@ async function handleStartFocusNoTask() {
 }
 
 async function handleStartBreak(mode: 'ShortBreak' | 'LongBreak') {
-  if (sessionsStore.isRunning) {
-    if (!confirm('Уже идёт сессия. Прервать и начать перерыв?')) return
-    await sessionsStore.interrupt()
-  }
-  try {
-    await sessionsStore.start(null, mode)
-    // Ручной Long break сбрасывает счётчик
-    if (mode === 'LongBreak') sessionsStore.resetFocusCount()
-  } catch (e) {
-    alert((e as Error).message)
-  }
+    if (sessionsStore.isRunning) {
+      if (!confirm('Уже идёт сессия. Прервать и начать перерыв?')) return
+      await sessionsStore.interrupt()
+    }
+    try {
+      await sessionsStore.start(null, mode)
+      // Ручной Long break сбрасывает счётчик
+      if (mode === 'LongBreak') sessionsStore.resetFocusCount()
+    } catch (e) {
+      alert((e as Error).message)
+    }
 }
 
 function handleStatusFilterChange(e: Event) {
@@ -210,6 +210,7 @@ function handleStatusFilterChange(e: Event) {
         </header>
 
         <TaskForm v-if="showCreateForm"
+                  :project-id="currentProject.id"
                   submit-label="Добавить"
                   :busy="busy"
                   @submit="handleCreate"
@@ -227,6 +228,7 @@ function handleStatusFilterChange(e: Event) {
           <template v-for="task in tasksStore.items" :key="task.id">
             <li v-if="editingId === task.id" class="task-edit-row">
               <TaskForm :initial="task"
+                        :project-id="currentProject.id"
                         submit-label="Сохранить"
                         :busy="busy"
                         @submit="(p) => handleUpdate(task.id, p)"

@@ -12,29 +12,36 @@ public class DeleteProjectHandler(AppDbContext db, HybridCache cache)
         var project = await db.Projects.FindAsync([id], ct);
         if (project is null) return false;
 
-        // Собираем id задач проекта ДО удаления — нужно для инвалидации кэша
-        var taskIds = await db.Tasks
-            .AsNoTracking()
-            .Where(t => t.ProjectId == id)
-            .Select(t => t.Id)
-            .ToListAsync(ct);
-
-        db.Projects.Remove(project);   // каскадно удалит задачи, их теги и join-записи
+        db.Projects.Remove(project);
+        // Каскадно удалятся:
+        //   - Tasks проекта
+        //   - TagProject (join) — сами теги остаются в таблице Tags
+        //   - TagTaskItem (join) — для задач проекта
+        //   - PomodoroSessions задач: FK SetNull → TaskItemId = null
         await db.SaveChangesAsync(ct);
 
+        // ── Инвалидация кэшей проектов ─────────────────────────────
         await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
         await cache.RemoveAsync(CacheKeys.ProjectById(id), ct);
 
-        // Кэши задач проекта (все варианты фильтров)
+        // ── Кэши задач проекта ─────────────────────────────────────
         foreach (var key in CacheKeys.AllTaskKeysForProject(id))
             await cache.RemoveAsync(key, ct);
 
-        // Теги проекта (если были) удалены каскадно
-        await cache.RemoveAsync(CacheKeys.TagsAll, ct);
-        await cache.RemoveAsync(CacheKeys.TagsByProject(id), ct);
+        // ── Кэши тегов ─────────────────────────────────────────────
+        // Теги не удалены — но изменились:
+        //   - TagProject: у некоторых тегов больше нет этого проекта
+        //   - Тег мог остаться без проектов (стал «пустым», недоступным)
+        // Инвалидируем все ключи тегов, потому что не отслеживаем,
+        // какие именно теги были привязаны к проекту.
+        var allProjectIds = await db.Projects.AsNoTracking()
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+        await CacheKeys.InvalidateAllTags(cache, allProjectIds, ct);
 
-        // Сессии удалённых задач: FK SetNull → TaskItemId = null.
-        // Значит, статистика изменилась — «Без проекта» стало больше.
+        // ── Статистика ─────────────────────────────────────────────
+        // Сессии удалённых задач получили TaskItemId = null →
+        // в статистике переехали в «Без проекта».
         await CacheKeys.InvalidateStats(cache, ct);
 
         return true;
