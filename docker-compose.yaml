@@ -73,7 +73,9 @@ services:
       Jwt__Audience: "FocusBoard"
       Jwt__ExpirationMinutes: "10080"
     ports:
-      - "5130:8080"          # host:container
+      # 5131 снаружи, чтобы не конфликтовать с локальным dotnet run (он слушает 5130
+      # и на него смотрит прокси Vite). Так контейнер и студия могут работать вместе.
+      - "5131:8080"
     depends_on:
       mssql:
         condition: service_healthy
