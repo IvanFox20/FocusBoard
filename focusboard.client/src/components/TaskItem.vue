@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TaskItemDto } from '@/types'
-import { PRIORITY_LABELS, STATUS_LABELS } from '@/types'
+import { PRIORITY_LABELS, statusLabel } from '@/types'
 import TagChip from '@/components/TagChip.vue'
 
 defineProps<{
@@ -42,7 +42,7 @@ function formatTracked(seconds: number | undefined | null): string {
         <span :class="['priority', task.priority.toLowerCase()]">
           {{ PRIORITY_LABELS[task.priority] }}
         </span>
-        <span class="status-label">{{ STATUS_LABELS[task.status] }}</span>
+        <span class="status-label">{{ statusLabel(task.status) }}</span>
         <span v-if="
               Number.isFinite(task.trackedSeconds) &&
               (task.trackedSeconds>

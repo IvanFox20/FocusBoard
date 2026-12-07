@@ -6,7 +6,10 @@ export type TaskItemPriority = 'Low' | 'Medium' | 'High'
 export type TaskItemStatus = 'Todo' | 'InProgress' | 'Done'
 
 export const TASK_ITEM_PRIORITIES: TaskItemPriority[] = ['Low', 'Medium', 'High']
-export const TASK_STATUSES: TaskItemStatus[] = ['Todo', 'InProgress', 'Done']
+
+// Статусы, которые видит пользователь. InProgress остаётся в модели и API
+// (TaskItemStatus), но интерфейс его не выставляет и не предлагает в фильтре.
+export const TASK_STATUSES: TaskItemStatus[] = ['Todo', 'Done']
 
 export const PRIORITY_LABELS: Record<TaskItemPriority, string> = {
   Low: 'Низкий',
@@ -18,6 +21,14 @@ export const STATUS_LABELS: Record<TaskItemStatus, string> = {
   Todo: 'К выполнению',
   InProgress: 'В работе',
   Done: 'Выполнено',
+}
+
+/**
+ * Подпись статуса для UI. «В работе» из интерфейса убран, поэтому
+ * легаси-задачи со статусом InProgress показываем как «К выполнению».
+ */
+export function statusLabel(status: TaskItemStatus): string {
+  return status === 'InProgress' ? STATUS_LABELS.Todo : STATUS_LABELS[status]
 }
 
 // ============================================================
