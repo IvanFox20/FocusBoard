@@ -1,46 +1,50 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import type { SettingsDto, UpdateSettingsRequest, WeekStartDay} from '@/types'
+import type {
+    SettingsDto,
+    UpdateSettingsRequest,
+    WeekStartDay,
+} from '@/types'
 import { WEEK_START_LABELS } from '@/types'
 
 const props = defineProps<{
-  initial: SettingsDto
-  busy?: boolean
+    initial: SettingsDto
+    busy?: boolean
 }>()
 
 const emit = defineEmits<{
-  submit: [payload: UpdateSettingsRequest]
+    submit: [payload: UpdateSettingsRequest]
 }>()
 
 const form = ref<UpdateSettingsRequest>({
-  focusDurationMinutes: props.initial.focusDurationMinutes,
-  shortBreakMinutes: props.initial.shortBreakMinutes,
-  longBreakMinutes: props.initial.longBreakMinutes,
-  sessionsBeforeLongBreak: props.initial.sessionsBeforeLongBreak,
-  autoStartBreak: props.initial.autoStartBreak,
-  autoStartNextFocus: props.initial.autoStartNextFocus,
-  weekStartDay: props.initial.weekStartDay,
-  showCat: props.initial.showCat,  
+    focusDurationMinutes: props.initial.focusDurationMinutes,
+    shortBreakMinutes: props.initial.shortBreakMinutes,
+    longBreakMinutes: props.initial.longBreakMinutes,
+    sessionsBeforeLongBreak: props.initial.sessionsBeforeLongBreak,
+    autoStartBreak: props.initial.autoStartBreak,
+    autoStartNextFocus: props.initial.autoStartNextFocus,
+    weekStartDay: props.initial.weekStartDay,
+    showCat: props.initial.showCat,
 })
 
 watch(
-  () => props.initial,
-  (val) => {
-    form.value = {
-      focusDurationMinutes: val.focusDurationMinutes,
-      shortBreakMinutes: val.shortBreakMinutes,
-      longBreakMinutes: val.longBreakMinutes,
-      sessionsBeforeLongBreak: val.sessionsBeforeLongBreak,
-      autoStartBreak: val.autoStartBreak,
-      autoStartNextFocus: val.autoStartNextFocus,
-      weekStartDay: val.weekStartDay,
-      showCat: props.initial.showCat,
-    }
-  },
+    () => props.initial,
+    (val) => {
+      form.value = {
+        focusDurationMinutes: val.focusDurationMinutes,
+        shortBreakMinutes: val.shortBreakMinutes,
+        longBreakMinutes: val.longBreakMinutes,
+        sessionsBeforeLongBreak: val.sessionsBeforeLongBreak,
+        autoStartBreak: val.autoStartBreak,
+        autoStartNextFocus: val.autoStartNextFocus,
+        weekStartDay: val.weekStartDay,
+        showCat: val.showCat,
+      }
+    },
 )
 
 function handleSubmit() {
-  emit('submit', { ...form.value })
+    emit('submit', { ...form.value })
 }
 </script>
 
@@ -93,20 +97,6 @@ function handleSubmit() {
     </fieldset>
 
     <fieldset>
-      <legend>Статистика</legend>
-      <div class="field">
-        <label for="week-start">Начало недели</label>
-        <select id="week-start"
-                v-model="form.weekStartDay"
-                :disabled="busy">
-          <option v-for="(label, value) in WEEK_START_LABELS" :key="value" :value="value">
-            {{ label }}
-          </option>
-        </select>
-      </div>
-    </fieldset>
-
-    <fieldset>
       <legend>Автоматизация</legend>
 
       <label class="checkbox">
@@ -124,12 +114,34 @@ function handleSubmit() {
       </label>
     </fieldset>
 
-    <label class="checkbox">
-      <input v-model="form.showCat"
-             type="checkbox"
-             :disabled="busy" />
-      Показывать кота в навбаре 🐈
-    </label>
+    <fieldset>
+      <legend>Статистика</legend>
+
+      <div class="field">
+        <label for="week-start">Начало недели</label>
+        <select id="week-start"
+                v-model="form.weekStartDay"
+                :disabled="busy"
+                :title="WEEK_START_LABELS[form.weekStartDay as WeekStartDay]">
+          <option v-for="(label, value) in WEEK_START_LABELS"
+                  :key="value"
+                  :value="value">
+            {{ label }}
+          </option>
+        </select>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Внешний вид</legend>
+
+      <label class="checkbox">
+        <input v-model="form.showCat"
+               type="checkbox"
+               :disabled="busy" />
+        Показывать кота в навбаре 🐈
+      </label>
+    </fieldset>
 
     <button type="submit" :disabled="busy">
       {{ busy ? '...' : 'Сохранить настройки' }}
@@ -167,24 +179,36 @@ function handleSubmit() {
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    flex-wrap: wrap;
   }
 
     .field label {
       font-size: 0.875rem;
       color: #334155;
+      flex-shrink: 0;
     }
 
     .field input[type='number'],
     .field select {
-      width: 100px;
-      padding: 0.5rem;
+      padding: 0.5rem 0.75rem;
       border: 1px solid #cbd5e1;
       border-radius: 4px;
       font-size: 0.875rem;
-      text-align: right;
+      font-family: inherit;
       color: #1e293b !important;
       background-color: #ffffff !important;
       -webkit-text-fill-color: #1e293b !important;
+      color-scheme: only light;
+    }
+
+    .field input[type='number'] {
+      width: 100px;
+      text-align: right;
+    }
+
+    .field select {
+      min-width: 180px;
+      width: auto;
     }
 
       .field input[type='number']:focus,
@@ -207,6 +231,7 @@ function handleSubmit() {
       width: 1rem;
       height: 1rem;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
   button[type='submit'] {
@@ -226,4 +251,21 @@ function handleSubmit() {
       opacity: 0.6;
       cursor: not-allowed;
     }
+
+  @media (max-width: 500px) {
+    .field {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+      .field select {
+        width: 100%;
+        min-width: 0;
+      }
+
+      .field input[type='number'] {
+        width: 100%;
+        text-align: left;
+      }
+  }
 </style>
