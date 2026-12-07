@@ -26,8 +26,11 @@
 |---|---|---|---|
 | `mssql` | `mcr.microsoft.com/mssql/server:2022-latest` | `1433` | База данных FocusBoard |
 | `redis` | `redis:7-alpine` | `6379` | L2-кэш для `HybridCache` |
+| `api` | собирается из `FocusBoard.Server/Dockerfile` | `5130` | ASP.NET Core API (`/health`, `/api/*`) |
 
-Оба контейнера работают в общей bridge-сети `focusboard-net` и видят друг друга по именам сервисов (`mssql`, `redis`). Приложение на хосте подключается через опубликованные порты на `localhost`.
+Все три контейнера работают в общей bridge-сети `focusboard-net` и видят друг друга по именам сервисов (`mssql`, `redis`). Приложение на хосте подключается через опубликованные порты на `localhost`.
+
+> **Порт `5130` занят и контейнером, и `dotnet run`.** Одновременно их не запустить: либо `docker compose up -d api`, либо локальный `dotnet run`.
 
 ---
 
@@ -64,9 +67,14 @@ FocusBoard/
 
 ```env
 MSSQL_SA_PASSWORD=YourStrong!Passw0rd
+JWT_SECRET=OCHEN_DLINNYY_SEKRET_MINIMUM_32_SIMVOLA_DLYA_HMACSHA256
 ```
 
 > **Требования к паролю MS SQL**: минимум 8 символов, заглавные и строчные буквы, цифры, специальные символы. Иначе контейнер упадёт при старте.
+
+> **`JWT_SECRET` обязателен**: минимум 32 символа. При более коротком или пустом секрете API падает на старте с `Jwt:Secret должен быть не короче 32 символов` (см. `Extensions/AuthExtensions.cs`). Значение должно совпадать с `FocusBoard.Server/.env`, чтобы токены, выданные локальным `dotnet run`, принимались и в контейнере.
+
+Оба ключа читаются при `docker compose up`: `MSSQL_SA_PASSWORD` — в строке подключения к БД, `JWT_SECRET` — в `Jwt__Secret`. Если переменной нет, compose остановится с сообщением `... is required in .env`, а не создаст контейнер с пустым секретом.
 
 **Обязательно** добавьте `.env` в `.gitignore`:
 
@@ -80,64 +88,18 @@ MSSQL_SA_PASSWORD=YourStrong!Passw0rd
 
 ```env
 MSSQL_SA_PASSWORD=ChangeMe!123
+JWT_SECRET=ChangeMeMinimum32CharactersLongSecret
 ```
 
 ### `docker-compose.yaml`
 
-```yaml
-name: focusboard
+Полный и актуальный файл — [`docker-compose.yaml`](docker-compose.yaml). Дублировать его в документации смысла нет, ниже — только то, что легко сломать при ручной правке.
 
-services:
-  mssql:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: focusboard-mssql
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
-      MSSQL_PID: "developer"
-    ports:
-      - "1433:1433"
-    volumes:
-      - mssql-data:/var/opt/mssql
-    networks:
-      - focusboard-net
-    restart: unless-stopped
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -C || exit 1",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-
-  redis:
-    image: redis:7-alpine
-    container_name: focusboard-redis
-    command: redis-server --appendonly yes
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-    networks:
-      - focusboard-net
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
-volumes:
-  mssql-data:
-  redis-data:
-
-networks:
-  focusboard-net:
-    driver: bridge
-```
+- **Отступы.** Ключи сервиса идут с отступом 4 пробела, вложенные — 6 и 8. Compose не прощает, например, `networks:` с 3 пробелами: файл перестаёт парситься целиком, и `docker compose ps` показывает пустоту — со стороны выглядит как «контейнера `api` нет», хотя его просто не прочитали.
+- **Один файл, в корне.** `docker-compose.yaml` лежит только в папке `D:\FocusBoard`, все команды запускаются оттуда. Контекст сборки `context: ./FocusBoard.Server` считается от папки самого файла, поэтому из другой папки `docker compose up` соберёт не то или не найдёт Dockerfile.
+- **Секреты.** `${MSSQL_SA_PASSWORD}` и `${JWT_SECRET}` подставляются из `.env` рядом с файлом. Запись `${VAR:?сообщение}` валит запуск с понятным сообщением, если переменной нет, вместо контейнера с пустым паролем или секретом.
+- **`$$` внутри команд.** Compose подставляет `${VAR}` и `$VAR` сам, поэтому переменные шелла удваиваются: `$${MSSQL_SA_PASSWORD}` в healthcheck MS SQL, `$$s` в healthcheck API.
+- **healthcheck для `api`.** В образе `mcr.microsoft.com/dotnet/aspnet` нет ни `curl`, ни `wget` — только `bash`, поэтому проверка идёт через `/dev/tcp`. Swagger в Production отключён (`Extensions/PipelineExtensions.cs`), так что дёргать `/swagger/v1/swagger.json` бессмысленно: проверяется `/health`.
 
 **Пояснения:**
 
@@ -618,7 +580,7 @@ docker volume prune                    # ⚠️ все неиспользуем�
 - [ ] `.env` создан, `MSSQL_SA_PASSWORD` задан (минимум 8 символов, заглавные + строчные + цифры + спецсимволы)
 - [ ] `.env` в `.gitignore`
 - [ ] `docker compose up -d` выполнен без ошибок
-- [ ] `docker compose ps` — оба сервиса `(healthy)`
+- [ ] `docker compose ps` — все три сервиса `(healthy)`
 - [ ] `dotnet user-secrets set` для `Jwt:Secret`, `ConnectionStrings:DataBase`, `ConnectionStrings:Redis`
 - [ ] `dotnet ef database update` — миграции применены
 - [ ] `dotnet run` — backend стартует без ошибок

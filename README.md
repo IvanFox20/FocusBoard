@@ -73,7 +73,7 @@ FocusBoard/
 │       ├── router/                 # Router + navigation guard
 │       └── types/                  # TypeScript-типы (DTO)
 │
-├── docker-compose.yaml             # MS SQL + Redis
+├── docker-compose.yaml             # MS SQL + Redis + API
 ├── DOCKER.md                       # Документация по инфраструктуре
 └── README.md                       # Этот файл
 ```
@@ -96,9 +96,9 @@ cd FocusBoard
 ### 3. Запуск инфраструктуры
 
 ```bash
-cp .env.example .env        # и укажите пароль SA
-docker compose up -d
-docker compose ps           # оба контейнера должны быть healthy
+cp .env.example .env        # укажите пароль SA и секрет JWT
+docker compose up -d        # запускать из корня репозитория
+docker compose ps           # все три контейнера должны быть healthy
 ```
 
 Подробнее — в [DOCKER.md](./DOCKER.md).

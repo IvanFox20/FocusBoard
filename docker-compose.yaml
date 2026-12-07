@@ -1,32 +1,45 @@
+name: focusboard
+
+# Переменные подставляются из .env рядом с этим файлом (D:\FocusBoard\.env):
+#   MSSQL_SA_PASSWORD — пароль пользователя sa
+#   JWT_SECRET        — секрет подписи JWT (не короче 32 символов)
+# Если какой-то переменной нет, compose остановится с понятной ошибкой,
+# а не создаст контейнер с пустым паролем.
+
 services:
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: focusboard-mssql
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}" # Пароль берётся из .env
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required in .env}"
+      MSSQL_PID: "developer"
     ports:
       - "1433:1433"
     volumes:
-      - mssql-data:/var/opt/mssql # Сохраняет все данные, включая системные БД
+      - mssql-data:/var/opt/mssql
     networks:
       - focusboard-net
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -C || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -C || exit 1",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
     container_name: focusboard-redis
-    command: redis-server --appendonly yes # Включает AOF-персистентность[reference:1]
+    command: redis-server --appendonly yes
     ports:
       - "6379:6379"
     volumes:
-      - redis-data:/data # Сохраняет данные Redis между перезапусками[reference:2]
+      - redis-data:/data
     networks:
       - focusboard-net
     restart: unless-stopped
@@ -35,6 +48,54 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  api:
+    build:
+      # Контекст сборки — папка проекта, относительно ЭТОГО файла
+      context: ./FocusBoard.Server
+      dockerfile: Dockerfile
+    image: focusboard-api:latest
+    container_name: focusboard-api
+    environment:
+      # Production: миграции EF Core сами НЕ применяются — Program.cs вызывает
+      # db.Database.Migrate() только в Development. Один раз после первого
+      # запуска: dotnet ef database update (ConnectionStrings:DataBase =
+      # "Server=localhost,1433;Database=focusboarddb;User Id=sa;Password=...;TrustServerCertificate=True")
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:8080"
+
+      # Имена сервисов mssql и redis резолвятся DNS внутри сети focusboard-net
+      ConnectionStrings__DataBase: "Server=mssql,1433;Database=focusboarddb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__Redis: "redis:6379"
+
+      Jwt__Secret: "${JWT_SECRET:?JWT_SECRET is required in .env}"
+      Jwt__Issuer: "FocusBoard"
+      Jwt__Audience: "FocusBoard"
+      Jwt__ExpirationMinutes: "10080"
+    ports:
+      - "5130:8080"          # host:container
+    depends_on:
+      mssql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - focusboard-net
+    restart: unless-stopped
+    healthcheck:
+      # В образе aspnet нет ни curl, ни wget, поэтому дергаем /health
+      # встроенным в bash /dev/tcp — внешние утилиты не нужны.
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && read -r s <&3 && [[ $$s == *200* ]]",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
 volumes:
   mssql-data:
