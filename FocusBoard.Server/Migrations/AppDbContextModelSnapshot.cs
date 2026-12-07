@@ -64,11 +64,16 @@ namespace FocusBoard.Server.Migrations
                     b.Property<int>("TotalPausedSeconds")
                         .HasColumnType("int");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("StartedAt");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("UserId", "Status");
 
                     b.HasIndex("TaskItemId", "Status", "Mode");
 
@@ -96,7 +101,12 @@ namespace FocusBoard.Server.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Projects", (string)null);
                 });
@@ -127,9 +137,12 @@ namespace FocusBoard.Server.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("UserId", "Name")
                         .IsUnique();
 
                     b.ToTable("Tags", (string)null);
@@ -186,9 +199,38 @@ namespace FocusBoard.Server.Migrations
                     b.ToTable("Tasks", (string)null);
                 });
 
-            modelBuilder.Entity("FocusBoard.Server.Domain.UserSettings", b =>
+            modelBuilder.Entity("FocusBoard.Server.Domain.User", b =>
                 {
                     b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("FocusBoard.Server.Domain.UserSettings", b =>
+                {
+                    b.Property<int>("UserId")
                         .HasColumnType("int");
 
                     b.Property<bool>("AutoStartBreak")
@@ -229,7 +271,7 @@ namespace FocusBoard.Server.Migrations
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("Monday");
 
-                    b.HasKey("Id");
+                    b.HasKey("UserId");
 
                     b.ToTable("UserSettings", (string)null);
                 });
@@ -251,15 +293,15 @@ namespace FocusBoard.Server.Migrations
 
             modelBuilder.Entity("TagTaskItem", b =>
                 {
-                    b.Property<int>("TagsId")
+                    b.Property<int>("TagId")
                         .HasColumnType("int");
 
-                    b.Property<int>("TasksId")
+                    b.Property<int>("TaskId")
                         .HasColumnType("int");
 
-                    b.HasKey("TagsId", "TasksId");
+                    b.HasKey("TagId", "TaskId");
 
-                    b.HasIndex("TasksId");
+                    b.HasIndex("TaskId");
 
                     b.ToTable("TagTaskItem", (string)null);
                 });
@@ -269,9 +311,39 @@ namespace FocusBoard.Server.Migrations
                     b.HasOne("FocusBoard.Server.Domain.TaskItem", "TaskItem")
                         .WithMany("PomodoroSessions")
                         .HasForeignKey("TaskItemId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("FocusBoard.Server.Domain.User", "User")
+                        .WithMany("Sessions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("TaskItem");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FocusBoard.Server.Domain.Project", b =>
+                {
+                    b.HasOne("FocusBoard.Server.Domain.User", "User")
+                        .WithMany("Projects")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FocusBoard.Server.Domain.Tag", b =>
+                {
+                    b.HasOne("FocusBoard.Server.Domain.User", "User")
+                        .WithMany("Tags")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FocusBoard.Server.Domain.TaskItem", b =>
@@ -285,6 +357,17 @@ namespace FocusBoard.Server.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("FocusBoard.Server.Domain.UserSettings", b =>
+                {
+                    b.HasOne("FocusBoard.Server.Domain.User", "User")
+                        .WithOne("Settings")
+                        .HasForeignKey("FocusBoard.Server.Domain.UserSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TagProject", b =>
                 {
                     b.HasOne("FocusBoard.Server.Domain.Project", null)
@@ -296,7 +379,7 @@ namespace FocusBoard.Server.Migrations
                     b.HasOne("FocusBoard.Server.Domain.Tag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
@@ -304,13 +387,13 @@ namespace FocusBoard.Server.Migrations
                 {
                     b.HasOne("FocusBoard.Server.Domain.Tag", null)
                         .WithMany()
-                        .HasForeignKey("TagsId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("FocusBoard.Server.Domain.TaskItem", null)
                         .WithMany()
-                        .HasForeignKey("TasksId")
+                        .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -323,6 +406,17 @@ namespace FocusBoard.Server.Migrations
             modelBuilder.Entity("FocusBoard.Server.Domain.TaskItem", b =>
                 {
                     b.Navigation("PomodoroSessions");
+                });
+
+            modelBuilder.Entity("FocusBoard.Server.Domain.User", b =>
+                {
+                    b.Navigation("Projects");
+
+                    b.Navigation("Sessions");
+
+                    b.Navigation("Settings");
+
+                    b.Navigation("Tags");
                 });
 #pragma warning restore 612, 618
         }

@@ -7,17 +7,20 @@ namespace FocusBoard.Server.Features.Settings.UpdateSettings;
 
 public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
 {
-    public async Task<SettingsDto> Handle(UpdateSettingsRequest request, CancellationToken ct)
+    public async Task<SettingsDto> Handle(
+        int userId,
+        UpdateSettingsRequest request,
+        CancellationToken ct)
     {
-        var settings = await db.UserSettings.FirstOrDefaultAsync(ct);
+        var settings = await db.UserSettings
+            .FirstOrDefaultAsync(s => s.UserId == userId, ct);
+
         if (settings is null)
         {
-            settings = new Domain.UserSettings();
+            settings = new Domain.UserSettings { UserId = userId };
             db.UserSettings.Add(settings);
         }
 
-        // Запоминаем, меняется ли WeekStartDay — от этого зависит,
-        // нужно ли инвалидировать кэш статистики
         var weekStartChanged = settings.WeekStartDay != request.WeekStartDay;
 
         settings.FocusDurationMinutes = request.FocusDurationMinutes;
@@ -31,12 +34,10 @@ public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
 
         await db.SaveChangesAsync(ct);
 
-        await cache.RemoveAsync(CacheKeys.SettingsCurrent, ct);
+        await cache.RemoveAsync(CacheKeys.SettingsCurrent(userId), ct);
 
         if (weekStartChanged)
-        {
-            await CacheKeys.InvalidateStats(cache, ct);
-        }
+            await CacheKeys.InvalidateStats(cache, userId, ct);
 
         return new SettingsDto(
             settings.FocusDurationMinutes,

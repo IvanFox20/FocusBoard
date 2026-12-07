@@ -25,5 +25,11 @@ export const useSettingsStore = defineStore('settings', () => {
     return settings.value
   }
 
-  return { settings, loading, error, fetch, update }
+  function $reset() {
+    settings.value = null
+    loading.value = false
+    error.value = null
+  }
+
+  return { settings, loading, error, fetch, update, $reset }
 })

@@ -9,13 +9,17 @@ namespace FocusBoard.Server.Features.Tasks.GetTasks;
 public class GetTasksHandler(AppDbContext db, HybridCache cache)
 {
     public async Task<List<TaskItemDto>> Handle(
-        GetTasksRequest request, CancellationToken ct)
+        int userId,
+        GetTasksRequest request,
+        CancellationToken ct)
     {
-        var cacheKey = CacheKeys.Tasks(request.ProjectId, request.Status);
+        var cacheKey = CacheKeys.Tasks(userId, request.ProjectId, request.Status);
 
         return await cache.GetOrCreateAsync(cacheKey, async token =>
         {
-            var query = db.Tasks.AsNoTracking();
+            var query = db.Tasks
+                .AsNoTracking()
+                .Where(t => t.Project.UserId == userId);
 
             if (request.ProjectId.HasValue)
                 query = query.Where(t => t.ProjectId == request.ProjectId.Value);
@@ -24,7 +28,7 @@ public class GetTasksHandler(AppDbContext db, HybridCache cache)
 
             return await query
                 .OrderBy(t => t.SortOrder)
-                .ThenByDescending(t => t.Id)
+                .ThenByDescending(t => t.Id)  
                 .Select(t => new TaskItemDto(
                     t.Id,
                     t.Title,

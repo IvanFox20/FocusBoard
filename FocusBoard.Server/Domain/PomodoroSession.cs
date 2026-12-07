@@ -16,4 +16,6 @@ public class PomodoroSession
     public int TotalPausedSeconds { get; set; }
     public int PlannedDurationSeconds { get; set; }
     public int? ActualDurationSeconds { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
 }

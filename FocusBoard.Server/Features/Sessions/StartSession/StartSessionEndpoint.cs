@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using FocusBoard.Server.Common;
 
 namespace FocusBoard.Server.Features.Sessions.StartSession;
 
@@ -7,6 +8,7 @@ public static class StartSessionEndpoint
     public static IEndpointRouteBuilder Map(IEndpointRouteBuilder app)
     {
         app.MapPost("/api/sessions/start", async (
+            ICurrentUser currentUser,
             StartSessionRequest request,
             StartSessionHandler handler,
             IValidator<StartSessionRequest> validator,
@@ -16,7 +18,7 @@ public static class StartSessionEndpoint
             if (!validation.IsValid)
                 return Results.ValidationProblem(validation.ToDictionary());
 
-            var dto = await handler.Handle(request, ct);
+            var dto = await handler.Handle(currentUser.UserId, request, ct);
             if (dto is null)
             {
                 return Results.Conflict(new
@@ -30,7 +32,8 @@ public static class StartSessionEndpoint
         .WithName("StartSession")
         .WithTags("Sessions")
         .WithGroupName("Sessions")
-        .RequireRateLimiting("sessions");
+        .RequireRateLimiting("sessions")
+        .RequireAuthorization();
 
         return app;
     }

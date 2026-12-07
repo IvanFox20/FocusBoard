@@ -36,9 +36,8 @@ export const useTagsStore = defineStore('tags', () => {
 
   async function create(payload: CreateTagRequest) {
     const created = await tagsApi.create(payload)
-    items.value = [...items.value, created].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    )
+    items.value = [...items.value, created]
+      .sort((a, b) => a.name.localeCompare(b.name))
     return created
   }
 
@@ -55,6 +54,12 @@ export const useTagsStore = defineStore('tags', () => {
     items.value = items.value.filter((t) => t.id !== id)
   }
 
+  function $reset() {
+    items.value = []
+    loading.value = false
+    error.value = null
+  }
+
   return {
     items,
     loading,
@@ -64,5 +69,6 @@ export const useTagsStore = defineStore('tags', () => {
     create,
     update,
     remove,
+    $reset,
   }
 })

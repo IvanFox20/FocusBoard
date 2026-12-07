@@ -8,21 +8,24 @@ namespace FocusBoard.Server.Features.Tags.CreateTag;
 
 public class CreateTagHandler(AppDbContext db, HybridCache cache)
 {
-    public async Task<TagDto?> Handle(CreateTagRequest request, CancellationToken ct)
+    public async Task<TagDto?> Handle(
+        int userId,
+        CreateTagRequest request,
+        CancellationToken ct)
     {
         var trimmed = request.Name.Trim();
 
-        // Имя глобально уникально
-        if (await db.Tags.AnyAsync(t => t.Name == trimmed, ct))
+        // Уникальность имени в рамках пользователя
+        if (await db.Tags.AnyAsync(t => t.UserId == userId && t.Name == trimmed, ct))
             return null;
 
-        // Проекты: если IsGlobal — игнорируем ProjectIds
         var distinctProjectIds = request.IsGlobal
             ? new List<int>()
             : request.ProjectIds.Distinct().ToList();
 
+        // Проекты: только этого пользователя
         var projects = await db.Projects
-            .Where(p => distinctProjectIds.Contains(p.Id))
+            .Where(p => distinctProjectIds.Contains(p.Id) && p.UserId == userId)
             .ToListAsync(ct);
 
         if (projects.Count != distinctProjectIds.Count) return null;
@@ -32,6 +35,7 @@ public class CreateTagHandler(AppDbContext db, HybridCache cache)
             Name = trimmed,
             Color = request.Color,
             IsGlobal = request.IsGlobal,
+            UserId = userId,
             Projects = projects
         };
 
@@ -39,8 +43,10 @@ public class CreateTagHandler(AppDbContext db, HybridCache cache)
         await db.SaveChangesAsync(ct);
 
         var allProjectIds = await db.Projects.AsNoTracking()
-            .Select(p => p.Id).ToListAsync(ct);
-        await CacheKeys.InvalidateAllTags(cache, allProjectIds, ct);
+            .Where(p => p.UserId == userId)
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+        await CacheKeys.InvalidateAllTags(cache, userId, allProjectIds, ct);
 
         return new TagDto(
             tag.Id, tag.Name, tag.Color, tag.IsGlobal,

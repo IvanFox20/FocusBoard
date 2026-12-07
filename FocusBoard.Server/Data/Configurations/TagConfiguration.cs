@@ -15,21 +15,32 @@ public class TagConfiguration : IEntityTypeConfiguration<Tag>
         builder.Property(t => t.Color).HasMaxLength(7).IsRequired();
         builder.Property(t => t.IsGlobal).HasDefaultValue(false);
 
-        // Имя глобально уникально
-        builder.HasIndex(t => t.Name).IsUnique();
+        // Имя уникально в рамках пользователя
+        builder.HasIndex(t => new { t.UserId, t.Name }).IsUnique();
 
-        // Many-to-many Tag ↔ Project через TagProject.
-        // При удалении проекта — удаляется только join-запись, тег остаётся.
+        builder.HasOne(t => t.User)
+               .WithMany(u => u.Tags)
+               .HasForeignKey(t => t.UserId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        // ── TagProject ─────────────────────────────────────────
+        // ProjectId — Cascade (при удалении проекта join-записи удаляются автоматически)
+        // TagId    — NoAction (иначе SQL Server ругается на multiple cascade paths:
+        //            Users → Projects → TagProject и Users → Tags → TagProject).
+        //            При удалении тега DeleteTagHandler делает tag.Projects.Clear(),
+        //            и EF Core генерирует DELETE FROM TagProject вручную.
         builder.HasMany(t => t.Projects)
                .WithMany(p => p.Tags)
                .UsingEntity<Dictionary<string, object>>(
                    "TagProject",
-                   j => j.HasOne<Project>().WithMany()
+                   j => j.HasOne<Project>()
+                         .WithMany()
                          .HasForeignKey("ProjectId")
                          .OnDelete(DeleteBehavior.Cascade),
-                   j => j.HasOne<Tag>().WithMany()
+                   j => j.HasOne<Tag>()
+                         .WithMany()
                          .HasForeignKey("TagId")
-                         .OnDelete(DeleteBehavior.Cascade),
+                         .OnDelete(DeleteBehavior.NoAction),
                    j =>
                    {
                        j.ToTable("TagProject");
@@ -37,9 +48,26 @@ public class TagConfiguration : IEntityTypeConfiguration<Tag>
                        j.HasIndex("ProjectId");
                    });
 
-        // Many-to-many Tag ↔ TaskItem через TagTaskItem
+        // ── TagTaskItem ────────────────────────────────────────
+        // TaskId — Cascade (удаление задачи через DeleteTaskHandler — join-записи тоже)
+        // TagId  — NoAction (та же причина; DeleteTagHandler делает tag.Tasks.Clear())
         builder.HasMany(t => t.Tasks)
                .WithMany(t => t.Tags)
-               .UsingEntity(j => j.ToTable("TagTaskItem"));
+               .UsingEntity<Dictionary<string, object>>(
+                   "TagTaskItem",
+                   j => j.HasOne<TaskItem>()
+                         .WithMany()
+                         .HasForeignKey("TaskId")
+                         .OnDelete(DeleteBehavior.Cascade),
+                   j => j.HasOne<Tag>()
+                         .WithMany()
+                         .HasForeignKey("TagId")
+                         .OnDelete(DeleteBehavior.NoAction),
+                   j =>
+                   {
+                       j.ToTable("TagTaskItem");
+                       j.HasKey("TagId", "TaskId");
+                       j.HasIndex("TaskId");
+                   });
     }
 }

@@ -8,5 +8,7 @@
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         public List<TaskItem> Tasks { get; set; } = new();
         public List<Tag> Tags { get; set; } = new();
+        public int UserId { get; set; }
+        public User User { get; set; } = null!;
     }
 }

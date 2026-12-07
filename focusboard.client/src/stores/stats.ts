@@ -22,5 +22,12 @@ export const useStatsStore = defineStore('stats', () => {
     }
   }
 
-  return { current, period, loading, error, fetch }
+  function $reset() {
+    current.value = null
+    period.value = 'week'
+    loading.value = false
+    error.value = null
+  }
+
+  return { current, period, loading, error, fetch, $reset }
 })

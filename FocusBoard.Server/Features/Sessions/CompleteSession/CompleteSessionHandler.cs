@@ -8,24 +8,20 @@ namespace FocusBoard.Server.Features.Sessions.CompleteSession;
 
 public class CompleteSessionHandler(AppDbContext db, HybridCache cache)
 {
-    public async Task<SessionDto?> Handle(int id, CancellationToken ct)
+    public async Task<SessionDto?> Handle(int userId, int id, CancellationToken ct)
     {
-        var session = await db.PomodoroSessions.FindAsync([id], ct);
+        var session = await db.PomodoroSessions
+            .FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId, ct);
         if (session is null) return null;
 
-        // Идемпотентность: если уже не Running — вернуть текущее состояние
         if (session.Status != SessionStatus.Running)
-        {
             return ToDto(session);
-        }
 
         var now = DateTimeOffset.UtcNow;
 
-        // Если на паузе — накопить паузу до момента завершения
         if (session.PausedAt.HasValue)
         {
-            session.TotalPausedSeconds +=
-                (int)(now - session.PausedAt.Value).TotalSeconds;
+            session.TotalPausedSeconds += (int)(now - session.PausedAt.Value).TotalSeconds;
             session.PausedAt = null;
         }
 
@@ -38,19 +34,18 @@ public class CompleteSessionHandler(AppDbContext db, HybridCache cache)
 
         await db.SaveChangesAsync(ct);
 
-        await cache.RemoveAsync(CacheKeys.SessionsActive, ct);
-        await CacheKeys.InvalidateStats(cache, ct);
+        await cache.RemoveAsync(CacheKeys.SessionsActive(userId), ct);
+        await CacheKeys.InvalidateStats(cache, userId, ct);
 
-        // Прогресс задачи изменился — инвалидируем кэши задач
         if (session.TaskItemId.HasValue && session.Mode == SessionMode.Focus)
         {
             var task = await db.Tasks.AsNoTracking()
                 .FirstOrDefaultAsync(t => t.Id == session.TaskItemId.Value, ct);
             if (task is not null)
             {
-                foreach (var key in CacheKeys.AllTaskKeysForProject(task.ProjectId))
+                foreach (var key in CacheKeys.AllTaskKeysForProject(userId, task.ProjectId))
                     await cache.RemoveAsync(key, ct);
-                await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
+                await cache.RemoveAsync(CacheKeys.ProjectsAll(userId), ct);
             }
         }
 

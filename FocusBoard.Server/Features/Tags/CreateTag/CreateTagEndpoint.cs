@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using FocusBoard.Server.Common;
 
 namespace FocusBoard.Server.Features.Tags.CreateTag;
 
@@ -7,6 +8,7 @@ public static class CreateTagEndpoint
     public static IEndpointRouteBuilder Map(IEndpointRouteBuilder app)
     {
         app.MapPost("/api/tags", async (
+            ICurrentUser currentUser,
             CreateTagRequest request,
             CreateTagHandler handler,
             IValidator<CreateTagRequest> validator,
@@ -16,7 +18,7 @@ public static class CreateTagEndpoint
             if (!validation.IsValid)
                 return Results.ValidationProblem(validation.ToDictionary());
 
-            var dto = await handler.Handle(request, ct);
+            var dto = await handler.Handle(currentUser.UserId, request, ct);
             return dto is null
                 ? Results.BadRequest(new
                 {
@@ -26,7 +28,8 @@ public static class CreateTagEndpoint
         })
         .WithName("CreateTag")
         .WithTags("Tags")
-        .WithGroupName("Tags");
+        .WithGroupName("Tags")
+        .RequireAuthorization();
 
         return app;
     }

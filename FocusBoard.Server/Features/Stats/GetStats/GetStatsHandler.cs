@@ -8,39 +8,33 @@ namespace FocusBoard.Server.Features.Stats.GetStats;
 
 public class GetStatsHandler(AppDbContext db, HybridCache cache)
 {
-    public async Task<GetStatsResponse> Handle(GetStatsRequest request, CancellationToken ct)
+    public async Task<GetStatsResponse> Handle(
+        int userId,
+        GetStatsRequest request,
+        CancellationToken ct)
     {
         var period = (request.Period ?? "week").ToLowerInvariant();
         if (period is not ("week" or "month" or "year")) period = "week";
 
-        // Настройки и «сейчас» читаются ДО кэша, чтобы попасть в ключ:
-        // при смене WeekStartDay или переходе через полночь ключ автоматически
-        // сменится, и будет новый расчёт.
-        var settings = await db.UserSettings.AsNoTracking().FirstOrDefaultAsync(ct);
+        var settings = await db.UserSettings.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.UserId == userId, ct);
         var weekStart = settings?.WeekStartDay ?? WeekStartDay.Monday;
 
         var tzOffset = TimeSpan.FromMinutes(request.TimezoneOffsetMinutes);
         var nowLocal = DateTimeOffset.UtcNow.ToOffset(tzOffset);
 
         var cacheKey = CacheKeys.Stats(
-            period,
-            request.TimezoneOffsetMinutes,
-            weekStart,
-            nowLocal);
+            userId, period, request.TimezoneOffsetMinutes, weekStart, nowLocal);
 
         return await cache.GetOrCreateAsync(
             cacheKey,
-            async token => await ComputeAsync(
-                period, tzOffset, nowLocal, weekStart, token),
-            tags: new[] { CacheKeys.StatsTag },
+            async token => await ComputeAsync(userId, period, tzOffset, nowLocal, weekStart, token),
+            tags: new[] { CacheKeys.StatsTag(userId) },
             cancellationToken: ct);
     }
 
-    // ════════════════════════════════════════════════════════════
-    // Core computation
-    // ════════════════════════════════════════════════════════════
-
     private async Task<GetStatsResponse> ComputeAsync(
+        int userId,
         string period,
         TimeSpan tzOffset,
         DateTimeOffset nowLocal,
@@ -51,11 +45,10 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
         var fromUtc = fromLocal.ToUniversalTime();
         var toUtc = toLocal.ToUniversalTime();
 
-        // 1. Фокус-сессии за период (завершённые, пропущенные, прерванные —
-        //    всё, кроме Running, у которых есть ненулевое отработанное время)
         var periodSessions = await db.PomodoroSessions
             .AsNoTracking()
-            .Where(s => s.Mode == SessionMode.Focus
+            .Where(s => s.UserId == userId
+                        && s.Mode == SessionMode.Focus
                         && s.Status != SessionStatus.Running
                         && s.StartedAt >= fromUtc
                         && s.StartedAt < toUtc
@@ -71,11 +64,9 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
             })
             .ToListAsync(ct);
 
-        // 2. Все стартовые времена фокус-сессий — для DayStreak и DaysAccessed
-        //    (all-time, без фильтра по периоду)
         var allFocusStartedAt = await db.PomodoroSessions
             .AsNoTracking()
-            .Where(s => s.Mode == SessionMode.Focus)
+            .Where(s => s.UserId == userId && s.Mode == SessionMode.Focus)
             .Select(s => s.StartedAt)
             .ToListAsync(ct);
 
@@ -87,10 +78,8 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
         var daysAccessed = distinctDaysLocal.Count;
         var dayStreak = ComputeStreak(distinctDaysLocal, nowLocal.Date);
 
-        // 3. Построить пустые бакеты
         var buckets = BuildBuckets(period, nowLocal, tzOffset, weekStart);
 
-        // 4. Разложить сессии по бакетам и проектам
         foreach (var s in periodSessions)
         {
             var localTime = s.StartedAt.ToOffset(tzOffset);
@@ -101,8 +90,6 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
             var seconds = s.ActualDurationSeconds ?? 0;
             bucket.TotalSeconds += seconds;
 
-            // Ключ — строка, чтобы не падать на null:
-            // Dictionary<int?, ...>.TryGetValue(null, ...) бросает ArgumentNullException
             var projectKey = s.ProjectId?.ToString() ?? "none";
 
             if (!bucket.Segments.TryGetValue(projectKey, out var seg))
@@ -118,7 +105,6 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
             seg.Seconds += seconds;
         }
 
-        // 5. Маппинг в DTO (сегменты — по убыванию времени, крупные «снизу»)
         var bucketDtos = buckets.Select(b => new StatsBucketDto(
             b.Label,
             b.FromLocal,
@@ -127,23 +113,16 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
             b.Segments
                 .OrderByDescending(kv => kv.Value.Seconds)
                 .Select(kv => new StatsSegmentDto(
-                    kv.Value.ProjectId,
-                    kv.Value.Name,
-                    kv.Value.Color,
-                    kv.Value.Seconds))
+                    kv.Value.ProjectId, kv.Value.Name,
+                    kv.Value.Color, kv.Value.Seconds))
                 .ToList()
         )).ToList();
 
         var totalSeconds = bucketDtos.Sum(b => b.TotalSeconds);
 
         return new GetStatsResponse(
-            period,
-            fromLocal,
-            toLocal,
-            totalSeconds,
-            dayStreak,
-            daysAccessed,
-            bucketDtos);
+            period, fromLocal, toLocal, totalSeconds,
+            dayStreak, daysAccessed, bucketDtos);
     }
 
     // ════════════════════════════════════════════════════════════

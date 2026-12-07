@@ -1,19 +1,58 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { useSessionsStore } from '@/stores/sessions'
+import { useProjectsStore } from '@/stores/projects'
+import { useTasksStore } from '@/stores/tasks'
+import { useTagsStore } from '@/stores/tags'
+import { useStatsStore } from '@/stores/stats'
 
+const auth = useAuthStore()
 const settingsStore = useSettingsStore()
 const sessionsStore = useSessionsStore()
+const projectsStore = useProjectsStore()
+const tasksStore = useTasksStore()
+const tagsStore = useTagsStore()
+const statsStore = useStatsStore()
 
-onMounted(async () => {
+/**
+   * Загружает данные, которые нужны на любой странице
+   * (настройки, активная сессия). Вызывается:
+   *  - при первом монтировании (если уже авторизован — например, после F5)
+   *  - при логине (isAuthenticated false → true)
+   */
+async function loadUserData() {
+    if (!auth.isAuthenticated) return
+
     await Promise.all([
       settingsStore.fetch().catch(() => {}),
       sessionsStore.fetchActive().catch(() => {}),
     ])
-})
+}
+
+onMounted(loadUserData)
+
+// После логина (false → true) — загрузить данные.
+// После логаута (true → false) — почистить сторы, чтобы следующий
+// пользователь не увидел данные предыдущего.
+watch(
+    () => auth.isAuthenticated,
+    async (isAuth) => {
+      if (isAuth) {
+        await loadUserData()
+      } else {
+        settingsStore.$reset()
+        sessionsStore.$reset()
+        projectsStore.$reset()
+        tasksStore.$reset()
+        tagsStore.$reset()
+        statsStore.$reset()
+      }
+    },
+)
 </script>
 
 <template>
@@ -33,6 +72,7 @@ onMounted(async () => {
   }
 
   html {
+    /* Страница всегда в светлой теме — браузер не перекрашивает input/select */
     color-scheme: only light;
   }
 
@@ -51,9 +91,10 @@ onMounted(async () => {
     -moz-osx-font-smoothing: grayscale;
   }
 
+  body,
   #app {
-    width: 100%;
     min-height: 100vh;
+    width: 100%;
   }
 
   button {

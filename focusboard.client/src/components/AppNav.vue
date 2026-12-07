@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import MiniTimer from '@/components/MiniTimer.vue'
 import MiniCat from '@/components/MiniCat.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+
+function handleLogout() {
+    auth.logout()
+    router.push('/login')
+}
 </script>
 
 <template>
@@ -22,6 +31,10 @@ import MiniCat from '@/components/MiniCat.vue'
         <RouterLink to="/tags">Теги</RouterLink>
         <RouterLink to="/stats">Статистика</RouterLink>
         <RouterLink to="/settings">Настройки</RouterLink>
+      </div>
+      <div class="user">
+        <span class="email">{{ auth.user?.email }}</span>
+        <button class="logout" @click="handleLogout">Выйти</button>
       </div>
     </div>
   </nav>
@@ -86,6 +99,38 @@ import MiniCat from '@/components/MiniCat.vue'
         background: #334155;
         color: #fff;
       }
+
+  .user {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+    border-left: 1px solid #334155;
+  }
+
+  .email {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .logout {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #475569;
+    background: transparent;
+    color: #cbd5e1;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+    .logout:hover {
+      background: #334155;
+    }
 
   @media (max-width: 900px) {
     .links a {

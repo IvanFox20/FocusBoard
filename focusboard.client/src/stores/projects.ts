@@ -2,16 +2,16 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { projectsApi } from '@/api/projects'
 import type {
-  CreateProjectRequest, GetProjectsProjectDto, UpdateProjectRequest,
+  CreateProjectRequest,
+  GetProjectsProjectDto,
+  UpdateProjectRequest,
 } from '@/types'
 
 export const useProjectsStore = defineStore('projects', () => {
-  // Состояние
   const items = ref<GetProjectsProjectDto[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
 
-  // Действия
   async function fetchAll() {
     loading.value = true
     error.value = null
@@ -26,7 +26,6 @@ export const useProjectsStore = defineStore('projects', () => {
 
   async function create(payload: CreateProjectRequest) {
     const created = await projectsApi.create(payload)
-    // Новый проект: taskCount = 0, вставляем с сохранением сортировки по имени
     items.value = [...items.value, { ...created, taskCount: 0 }]
       .sort((a, b) => a.name.localeCompare(b.name))
     return created
@@ -45,5 +44,11 @@ export const useProjectsStore = defineStore('projects', () => {
     items.value = items.value.filter((p) => p.id !== id)
   }
 
-  return { items, loading, error, fetchAll, create, update, remove }
+  function $reset() {
+    items.value = []
+    loading.value = false
+    error.value = null
+  }
+
+  return { items, loading, error, fetchAll, create, update, remove, $reset }
 })

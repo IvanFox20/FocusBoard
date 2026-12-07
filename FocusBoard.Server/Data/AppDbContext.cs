@@ -10,6 +10,7 @@ namespace FocusBoard.Server.Data
         public DbSet<PomodoroSession> PomodoroSessions => Set<PomodoroSession>();
         public DbSet<UserSettings> UserSettings => Set<UserSettings>();
         public DbSet<Tag> Tags => Set<Tag>();
+        public DbSet<User> Users => Set<User>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

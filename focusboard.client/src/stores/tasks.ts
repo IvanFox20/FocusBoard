@@ -2,13 +2,17 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { tasksApi } from '@/api/tasks'
 import type {
-  CreateTaskRequest, TaskItemDto, TaskItemStatus, UpdateTaskRequest,
+  CreateTaskRequest,
+  TaskItemDto,
+  TaskItemStatus,
+  UpdateTaskRequest,
 } from '@/types'
 
 export const useTasksStore = defineStore('tasks', () => {
   const items = ref<TaskItemDto[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
+
   const filterProjectId = ref<number | null>(null)
   const filterStatus = ref<TaskItemStatus | null>(null)
 
@@ -33,7 +37,8 @@ export const useTasksStore = defineStore('tasks', () => {
       (filterProjectId.value === null || filterProjectId.value === created.projectId) &&
       (filterStatus.value === null || filterStatus.value === created.status)
     if (matchesFilter) {
-      items.value = [...items.value, created].sort((a, b) => a.sortOrder - b.sortOrder)
+      items.value = [...items.value, created]
+        .sort((a, b) => a.sortOrder - b.sortOrder)
     }
     return created
   }
@@ -55,7 +60,7 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function toggleStatus(task: TaskItemDto) {
-  const newStatus: TaskItemStatus = task.status === 'Done' ? 'Todo' : 'Done'
+    const newStatus: TaskItemStatus = task.status === 'Done' ? 'Todo' : 'Done'
     return update(task.id, {
       title: task.title,
       description: task.description,
@@ -63,7 +68,7 @@ export const useTasksStore = defineStore('tasks', () => {
       status: newStatus,
       estimateMinutes: task.estimateMinutes,
       sortOrder: task.sortOrder,
-      tagIds: task.tags.map((t) => t.id), 
+      tagIds: task.tags.map((t) => t.id),
     })
   }
 
@@ -72,8 +77,26 @@ export const useTasksStore = defineStore('tasks', () => {
     filterStatus.value = status
   }
 
+  function $reset() {
+    items.value = []
+    loading.value = false
+    error.value = null
+    filterProjectId.value = null
+    filterStatus.value = null
+  }
+
   return {
-    items, loading, error, filterProjectId, filterStatus,
-    fetchAll, create, update, remove, toggleStatus, setFilters,
+    items,
+    loading,
+    error,
+    filterProjectId,
+    filterStatus,
+    fetchAll,
+    create,
+    update,
+    remove,
+    toggleStatus,
+    setFilters,
+    $reset,
   }
 })

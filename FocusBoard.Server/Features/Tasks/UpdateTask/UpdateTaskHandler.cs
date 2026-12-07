@@ -8,27 +8,29 @@ namespace FocusBoard.Server.Features.Tasks.UpdateTask;
 
 public class UpdateTaskHandler(AppDbContext db, HybridCache cache)
 {
-    public async Task<TaskItemDto?> Handle(int id, UpdateTaskRequest request, CancellationToken ct)
+    public async Task<TaskItemDto?> Handle(
+        int userId,
+        int id,
+        UpdateTaskRequest request,
+        CancellationToken ct)
     {
         var task = await db.Tasks
             .Include(t => t.Tags)
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+            .FirstOrDefaultAsync(t => t.Id == id && t.Project.UserId == userId, ct);
         if (task is null) return null;
 
-        // 1. Валидация тегов: все существуют и доступны в проекте задачи
+        // Теги — только пользователя и только доступные в проекте задачи
         var tags = await db.Tags
             .Include(t => t.Projects)
-            .Where(t => request.TagIds.Contains(t.Id))
+            .Where(t => request.TagIds.Contains(t.Id) && t.UserId == userId)
             .ToListAsync(ct);
 
         if (tags.Count != request.TagIds.Count) return null;
 
-        // Тег доступен, если он глобальный ИЛИ содержит проект задачи
         var invalid = tags.FirstOrDefault(t =>
             !t.IsGlobal && !t.Projects.Any(p => p.Id == task.ProjectId));
         if (invalid is not null) return null;
 
-        // 2. Обновление полей
         task.Title = request.Title.Trim();
         task.Description = request.Description?.Trim();
         task.Priority = request.Priority;
@@ -43,15 +45,13 @@ public class UpdateTaskHandler(AppDbContext db, HybridCache cache)
                 : null;
         }
 
-        // 3. Замена тегов
         task.Tags.Clear();
         foreach (var tag in tags) task.Tags.Add(tag);
 
         await db.SaveChangesAsync(ct);
 
-        await InvalidateCache(cache, task.ProjectId, ct);
+        await InvalidateCache(cache, userId, task.ProjectId, ct);
 
-        // 4. Прогресс: сумма секунд по завершённым Focus-сессиям
         var (trackedSeconds, completedCount) = await GetProgress(task.Id, ct);
 
         return new TaskItemDto(
@@ -65,16 +65,12 @@ public class UpdateTaskHandler(AppDbContext db, HybridCache cache)
     }
 
     private static async Task InvalidateCache(
-        HybridCache cache, int projectId, CancellationToken ct)
+        HybridCache cache, int userId, int projectId, CancellationToken ct)
     {
-        // Задачи проекта изменились
-        foreach (var key in CacheKeys.AllTaskKeysForProject(projectId))
+        foreach (var key in CacheKeys.AllTaskKeysForProject(userId, projectId))
             await cache.RemoveAsync(key, ct);
 
-        // TaskCount у проекта мог не измениться, но статус задачи — да.
-        // Инвалидируем для консистентности (например, если в ProjectDto
-        // появится CompletedCount).
-        await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
+        await cache.RemoveAsync(CacheKeys.ProjectsAll(userId), ct);
     }
 
     private async Task<(int TrackedSeconds, int CompletedCount)> GetProgress(

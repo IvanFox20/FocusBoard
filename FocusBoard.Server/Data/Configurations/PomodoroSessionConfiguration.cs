@@ -17,15 +17,26 @@ public class PomodoroSessionConfiguration : IEntityTypeConfiguration<PomodoroSes
         builder.Property(s => s.StartedAt).IsRequired();
         builder.Property(s => s.PlannedDurationSeconds).IsRequired();
 
-        // При удалении задачи сессии остаются (null), чтобы не терять историю
+        // ── User: каскад (удаление юзера → его сессии) ─────────
+        builder.Property(s => s.UserId).IsRequired();
+        builder.HasOne(s => s.User)
+               .WithMany(u => u.Sessions)
+               .HasForeignKey(s => s.UserId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        // ── Task: NoAction ────────────────────────────────────
+        // Cascade через UserId + SetNull через TaskId → multiple cascade paths,
+        // SQL Server не разрешает. Поэтому TaskItemId = NoAction.
+        // При удалении задачи/проекта DeleteTaskHandler/DeleteProjectHandler
+        // явно обнуляют TaskItemId у связанных сессий перед Remove.
         builder.HasOne(s => s.TaskItem)
                .WithMany(t => t.PomodoroSessions)
                .HasForeignKey(s => s.TaskItemId)
-               .OnDelete(DeleteBehavior.SetNull);
+               .OnDelete(DeleteBehavior.NoAction);
 
-        // Индексы под частые запросы
-        builder.HasIndex(s => s.Status);            // GetActiveSession
-        builder.HasIndex(s => s.StartedAt);         // будущая статистика по периодам
-        builder.HasIndex(s => new { s.TaskItemId, s.Status, s.Mode }); // прогресс по задаче
+        builder.HasIndex(s => s.Status);
+        builder.HasIndex(s => s.StartedAt);
+        builder.HasIndex(s => new { s.UserId, s.Status });
+        builder.HasIndex(s => new { s.TaskItemId, s.Status, s.Mode });
     }
 }

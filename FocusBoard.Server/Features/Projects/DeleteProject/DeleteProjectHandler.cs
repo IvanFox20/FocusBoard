@@ -1,5 +1,6 @@
 ﻿using FocusBoard.Server.Common;
 using FocusBoard.Server.Data;
+using FocusBoard.Server.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 
@@ -7,42 +8,45 @@ namespace FocusBoard.Server.Features.Projects.DeleteProject;
 
 public class DeleteProjectHandler(AppDbContext db, HybridCache cache)
 {
-    public async Task<bool> Handle(int id, CancellationToken ct)
+    public async Task<bool> Handle(int userId, int id, CancellationToken ct)
     {
-        var project = await db.Projects.FindAsync([id], ct);
+        var project = await db.Projects
+            .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId, ct);
         if (project is null) return false;
 
+        // 1. Обнулить TaskItemId у сессий всех задач проекта (FK — NoAction)
+        var sessionTaskIds = await db.Tasks
+            .Where(t => t.ProjectId == id)
+            .Select(t => t.Id)
+            .ToListAsync(ct);
+
+        if (sessionTaskIds.Count > 0)
+        {
+            var sessions = await db.PomodoroSessions
+                .Where(s => s.TaskItemId != null
+                            && sessionTaskIds.Contains(s.TaskItemId.Value))
+                .ToListAsync(ct);
+            foreach (var s in sessions) s.TaskItemId = null;
+        }
+
+        // 2. Удалить проект (каскадом — Tasks, TagProject, TagTaskItem)
         db.Projects.Remove(project);
-        // Каскадно удалятся:
-        //   - Tasks проекта
-        //   - TagProject (join) — сами теги остаются в таблице Tags
-        //   - TagTaskItem (join) — для задач проекта
-        //   - PomodoroSessions задач: FK SetNull → TaskItemId = null
         await db.SaveChangesAsync(ct);
 
-        // ── Инвалидация кэшей проектов ─────────────────────────────
-        await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
-        await cache.RemoveAsync(CacheKeys.ProjectById(id), ct);
+        // 3. Инвалидация кэшей
+        await cache.RemoveAsync(CacheKeys.ProjectsAll(userId), ct);
+        await cache.RemoveAsync(CacheKeys.ProjectById(userId, id), ct);
 
-        // ── Кэши задач проекта ─────────────────────────────────────
-        foreach (var key in CacheKeys.AllTaskKeysForProject(id))
+        foreach (var key in CacheKeys.AllTaskKeysForProject(userId, id))
             await cache.RemoveAsync(key, ct);
 
-        // ── Кэши тегов ─────────────────────────────────────────────
-        // Теги не удалены — но изменились:
-        //   - TagProject: у некоторых тегов больше нет этого проекта
-        //   - Тег мог остаться без проектов (стал «пустым», недоступным)
-        // Инвалидируем все ключи тегов, потому что не отслеживаем,
-        // какие именно теги были привязаны к проекту.
-        var allProjectIds = await db.Projects.AsNoTracking()
+        var remainingProjectIds = await db.Projects.AsNoTracking()
+            .Where(p => p.UserId == userId)
             .Select(p => p.Id)
             .ToListAsync(ct);
-        await CacheKeys.InvalidateAllTags(cache, allProjectIds, ct);
+        await CacheKeys.InvalidateAllTags(cache, userId, remainingProjectIds, ct);
 
-        // ── Статистика ─────────────────────────────────────────────
-        // Сессии удалённых задач получили TaskItemId = null →
-        // в статистике переехали в «Без проекта».
-        await CacheKeys.InvalidateStats(cache, ct);
+        await CacheKeys.InvalidateStats(cache, userId, ct);
 
         return true;
     }

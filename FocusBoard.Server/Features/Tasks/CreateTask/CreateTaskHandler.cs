@@ -8,27 +8,28 @@ namespace FocusBoard.Server.Features.Tasks.CreateTask;
 
 public class CreateTaskHandler(AppDbContext db, HybridCache cache)
 {
-    public async Task<TaskItemDto?> Handle(CreateTaskRequest request, CancellationToken ct)
+    public async Task<TaskItemDto?> Handle(
+        int userId,
+        CreateTaskRequest request,
+        CancellationToken ct)
     {
-        // 1. Проект должен существовать
+        // Проект должен принадлежать пользователю
         var projectExists = await db.Projects
-            .AnyAsync(p => p.Id == request.ProjectId, ct);
+            .AnyAsync(p => p.Id == request.ProjectId && p.UserId == userId, ct);
         if (!projectExists) return null;
 
-        // 2. Валидация тегов: все существуют и доступны в проекте
+        // Теги: должны принадлежать пользователю и быть доступны в проекте
         var tags = await db.Tags
             .Include(t => t.Projects)
-            .Where(t => request.TagIds.Contains(t.Id))
+            .Where(t => request.TagIds.Contains(t.Id) && t.UserId == userId)
             .ToListAsync(ct);
 
         if (tags.Count != request.TagIds.Count) return null;
 
-        // Тег доступен, если он глобальный ИЛИ содержит проект задачи
         var invalid = tags.FirstOrDefault(t =>
             !t.IsGlobal && !t.Projects.Any(p => p.Id == request.ProjectId));
         if (invalid is not null) return null;
 
-        // 3. SortOrder = max + 1
         var maxSort = await db.Tasks
             .Where(t => t.ProjectId == request.ProjectId)
             .MaxAsync(t => (int?)t.SortOrder, ct) ?? 0;
@@ -47,7 +48,7 @@ public class CreateTaskHandler(AppDbContext db, HybridCache cache)
         db.Tasks.Add(task);
         await db.SaveChangesAsync(ct);
 
-        await InvalidateCache(cache, request.ProjectId, ct);
+        await InvalidateCache(cache, userId, request.ProjectId, ct);
 
         return new TaskItemDto(
             task.Id, task.Title, task.Description, task.Priority,
@@ -61,13 +62,11 @@ public class CreateTaskHandler(AppDbContext db, HybridCache cache)
     }
 
     private static async Task InvalidateCache(
-        HybridCache cache, int projectId, CancellationToken ct)
+        HybridCache cache, int userId, int projectId, CancellationToken ct)
     {
-        // Задачи проекта изменились
-        foreach (var key in CacheKeys.AllTaskKeysForProject(projectId))
+        foreach (var key in CacheKeys.AllTaskKeysForProject(userId, projectId))
             await cache.RemoveAsync(key, ct);
 
-        // TaskCount у проекта изменился — инвалидируем список проектов
-        await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
+        await cache.RemoveAsync(CacheKeys.ProjectsAll(userId), ct);
     }
 }

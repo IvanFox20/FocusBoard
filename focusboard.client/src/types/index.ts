@@ -244,3 +244,29 @@ export interface UpdateTagRequest {
   isGlobal: boolean
   projectIds: number[]
 }
+
+
+// ============================================================
+// Auth
+// ============================================================
+export interface AuthUser {
+  id: number
+  email: string
+}
+
+export interface AuthResponse {
+  token: string
+  expiresAt: string
+  userId: number
+  email: string
+}
+
+export interface LoginRequest {
+  email: string
+  password: string
+}
+
+export interface RegisterRequest {
+  email: string
+  password: string
+}

@@ -2,10 +2,8 @@
 
 public class UserSettings
 {
-    // Пока singleton: одна запись с Id = 1.
-    // Когда появится auth — добавим UserId и связь 1—1.
-    public int Id { get; set; } = 1;
-
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
     public int FocusDurationMinutes { get; set; } = 25;
     public int ShortBreakMinutes { get; set; } = 5;
     public int LongBreakMinutes { get; set; } = 15;

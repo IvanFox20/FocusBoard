@@ -3,24 +3,27 @@ using FocusBoard.Server.Data;
 using FocusBoard.Server.Domain;
 using Microsoft.Extensions.Caching.Hybrid;
 
-namespace FocusBoard.Server.Features.Projects.CreateProject
+namespace FocusBoard.Server.Features.Projects.CreateProject;
+
+public class CreateProjectHandler(AppDbContext db, HybridCache cache)
 {
-    public class CreateProjectHandler(AppDbContext db, HybridCache cache)
+    public async Task<ProjectDto> Handle(
+        int userId,
+        CreateProjectRequest request,
+        CancellationToken ct)
     {
-        public async Task<ProjectDto> Handle(CreateProjectRequest request, CancellationToken ct)
+        var project = new Project
         {
-            var project = new Project
-            {
-                Name = request.Name.Trim(),
-                Color = request.Color
-            };
+            Name = request.Name.Trim(),
+            Color = request.Color,
+            UserId = userId
+        };
 
-            db.Projects.Add(project);
-            await db.SaveChangesAsync(ct);
+        db.Projects.Add(project);
+        await db.SaveChangesAsync(ct);
 
-            await cache.RemoveAsync(CacheKeys.ProjectsAll, ct);
+        await cache.RemoveAsync(CacheKeys.ProjectsAll(userId), ct);
 
-            return new ProjectDto(project.Id, project.Name, project.Color);
-        }
+        return new ProjectDto(project.Id, project.Name, project.Color);
     }
 }

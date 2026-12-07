@@ -9,24 +9,12 @@ import type {
   SessionMode,
 } from '@/types'
 
-// ============================================================
-// LocalStorage keys
-// ============================================================
-
 const LAST_TASK_KEY = 'focusboard:lastFocusTask'
 const FOCUS_COUNT_KEY = 'focusboard:focusCount'
-
-// ============================================================
-// Heartbeat
-// ============================================================
-
 const HEARTBEAT_MS = 30_000
 
 export const useSessionsStore = defineStore('sessions', () => {
-  // ------------------------------------------------------------
-  // State
-  // ------------------------------------------------------------
-
+  // ── State ──────────────────────────────────────────────
   const active = ref<ActiveSessionDto | null>(null)
   const now = ref(Date.now())
 
@@ -42,14 +30,9 @@ export const useSessionsStore = defineStore('sessions', () => {
   let tickInterval: ReturnType<typeof setInterval> | null = null
   let heartbeatInterval: ReturnType<typeof setInterval> | null = null
 
-  // ------------------------------------------------------------
-  // Computed
-  // ------------------------------------------------------------
-
+  // ── Computed ───────────────────────────────────────────
   const isRunning = computed(() => active.value !== null)
-
   const isPaused = computed(() => active.value?.pausedAt != null)
-
   const isBusy = computed(
     () =>
       starting.value ||
@@ -58,10 +41,6 @@ export const useSessionsStore = defineStore('sessions', () => {
       skipping.value,
   )
 
-  /**
-   * Момент, когда таймер должен дойти до нуля (UTC ms).
-   * Учитывает плановую длительность + накопленное время пауз.
-   */
   const endsAt = computed(() => {
     if (!active.value) return null
     const planned = active.value.plannedDurationSeconds
@@ -72,10 +51,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     return startedMs + (planned + paused) * 1000
   })
 
-  /**
-   * Оставшиеся секунды.
-   * Anchor: если на паузе — PausedAt (заморожен), иначе — now.
-   */
   const remaining = computed(() => {
     if (!endsAt.value) return 0
     const anchorMs = active.value?.pausedAt
@@ -92,10 +67,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     )
   })
 
-  // ------------------------------------------------------------
-  // Ticking
-  // ------------------------------------------------------------
-
+  // ── Ticking ────────────────────────────────────────────
   function startTicking() {
     stopTicking()
     tickInterval = setInterval(() => {
@@ -118,10 +90,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ------------------------------------------------------------
-  // Heartbeat (keep-alive для сервера)
-  // ------------------------------------------------------------
-
+  // ── Heartbeat ──────────────────────────────────────────
   function startHeartbeat() {
     stopHeartbeat()
     void sendHeartbeat()
@@ -142,13 +111,10 @@ export const useSessionsStore = defineStore('sessions', () => {
     try {
       await sessionsApi.heartbeat(active.value.id)
     } catch {
-      // 404 = сервер уже закрыл сессию (stale). Не паникуем —
-      // fetchActive при следующем открытии/возврате всё поправит.
+      // 404 — сессия уже закрыта на сервере (stale)
     }
   }
 
-  // Мгновенный heartbeat при возврате на вкладку.
-  // Singleton-store живёт весь сеанс страницы, поэтому cleanup не нужен.
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && active.value) {
@@ -157,10 +123,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     })
   }
 
-  // ------------------------------------------------------------
-  // Fetch active (восстановление после F5)
-  // ------------------------------------------------------------
-
+  // ── Fetch active ───────────────────────────────────────
   async function fetchActive() {
     try {
       const result = await sessionsApi.getActive()
@@ -180,10 +143,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ------------------------------------------------------------
-  // Start / Pause / Resume
-  // ------------------------------------------------------------
-
+  // ── Start / Pause / Resume ─────────────────────────────
   async function start(taskItemId: number | null, mode: SessionMode) {
     starting.value = true
     try {
@@ -192,7 +152,6 @@ export const useSessionsStore = defineStore('sessions', () => {
       now.value = Date.now()
       startTicking()
       startHeartbeat()
-
       if (mode === 'Focus' && taskItemId !== null) {
         localStorage.setItem(LAST_TASK_KEY, String(taskItemId))
       }
@@ -225,10 +184,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ------------------------------------------------------------
-  // Finish: complete / interrupt / skip
-  // ------------------------------------------------------------
-
+  // ── Finish / Interrupt / Skip ──────────────────────────
   async function finishSession(action: 'complete' | 'interrupt') {
     if (!active.value || finishing.value) return
 
@@ -253,7 +209,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     const tasksStore = useTasksStore()
     void tasksStore.fetchAll()
 
-    // Автостарт только при завершении (не при ручном прерывании)
     if (action === 'complete') {
       await maybeAutoStart(finished)
     }
@@ -290,7 +245,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     if (!settings) return
 
     if (skipped.mode === 'Focus') {
-      // Skip фокуса = «один помидор в копилку» (неполный, но всё же)
       const count = incrementFocusCount()
       const useLongBreak = count >= settings.sessionsBeforeLongBreak
 
@@ -309,7 +263,6 @@ export const useSessionsStore = defineStore('sessions', () => {
         }
       }
     } else {
-      // Skip перерыва — сразу к фокусу на последней задаче
       const lastTaskRaw = localStorage.getItem(LAST_TASK_KEY)
       const lastTaskId = lastTaskRaw ? parseInt(lastTaskRaw, 10) : null
       try {
@@ -320,10 +273,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ------------------------------------------------------------
-  // Auto-start logic
-  // ------------------------------------------------------------
-
+  // ── Auto-start ─────────────────────────────────────────
   async function maybeAutoStart(finished: ActiveSessionDto) {
     const settingsStore = useSettingsStore()
     const settings = settingsStore.settings
@@ -349,8 +299,6 @@ export const useSessionsStore = defineStore('sessions', () => {
           }
         }
       }
-      // Если autoStartBreak = false — счётчик НЕ сбрасываем.
-      // Пользователь сам решит, когда запустить длинный перерыв.
     } else if (settings.autoStartNextFocus) {
       const lastTaskRaw = localStorage.getItem(LAST_TASK_KEY)
       const lastTaskId = lastTaskRaw ? parseInt(lastTaskRaw, 10) : null
@@ -362,10 +310,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ------------------------------------------------------------
-  // Focus counter
-  // ------------------------------------------------------------
-
+  // ── Focus counter ──────────────────────────────────────
   function incrementFocusCount(): number {
     focusCount.value += 1
     localStorage.setItem(FOCUS_COUNT_KEY, String(focusCount.value))
@@ -377,21 +322,16 @@ export const useSessionsStore = defineStore('sessions', () => {
     localStorage.removeItem(FOCUS_COUNT_KEY)
   }
 
-  // ------------------------------------------------------------
-  // Helpers
-  // ------------------------------------------------------------
-
+  // ── Helpers ────────────────────────────────────────────
   function toActive(s: SessionDto): ActiveSessionDto {
     const startedMs = new Date(s.startedAt).getTime()
     const anchorMs = s.pausedAt
       ? new Date(s.pausedAt).getTime()
       : Date.now()
-
     const elapsed = Math.max(
       0,
       Math.floor((anchorMs - startedMs) / 1000) - s.totalPausedSeconds,
     )
-
     return {
       id: s.id,
       taskItemId: s.taskItemId,
@@ -412,10 +352,25 @@ export const useSessionsStore = defineStore('sessions', () => {
     return `${m}:${sec}`
   }
 
-  // ------------------------------------------------------------
-  // Return
-  // ------------------------------------------------------------
+  // ── Reset (вызывается из App.vue при логауте) ─────────
+  function $reset() {
+    stopTicking()
+    stopHeartbeat()
 
+    active.value = null
+    now.value = Date.now()
+
+    starting.value = false
+    finishing.value = false
+    pausing.value = false
+    skipping.value = false
+
+    focusCount.value = 0
+    localStorage.removeItem(FOCUS_COUNT_KEY)
+    localStorage.removeItem(LAST_TASK_KEY)
+  }
+
+  // ── Return ─────────────────────────────────────────────
   return {
     // state
     active,
@@ -444,10 +399,13 @@ export const useSessionsStore = defineStore('sessions', () => {
     // counter
     resetFocusCount,
 
-    // heartbeat (для visibilitychange из App.vue)
+    // heartbeat
     sendHeartbeat,
 
     // utils
     formatTime,
+
+    // reset
+    $reset,
   }
 })

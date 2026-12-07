@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using FocusBoard.Server.Common;
 
 namespace FocusBoard.Server.Features.Projects.CreateProject
 {
@@ -7,6 +8,7 @@ namespace FocusBoard.Server.Features.Projects.CreateProject
         public static IEndpointRouteBuilder Map(IEndpointRouteBuilder app)
         {
             app.MapPost("/api/projects", async (
+                ICurrentUser currentUser,
                 CreateProjectRequest request,
                 CreateProjectHandler handler,
                 IValidator<CreateProjectRequest> validator,
@@ -16,13 +18,13 @@ namespace FocusBoard.Server.Features.Projects.CreateProject
                 if (!validation.IsValid)
                     return Results.ValidationProblem(validation.ToDictionary());
 
-                var dto = await handler.Handle(request, ct);
+                var dto = await handler.Handle(currentUser.UserId, request, ct);
                 return Results.Created($"/api/projects/{dto.Id}", dto);
             })
             .WithName("CreateProject")
             .WithTags("Projects")
-            .WithGroupName("Projects");
-
+            .WithGroupName("Projects")
+            .RequireAuthorization();
             return app;
         }
     }

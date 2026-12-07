@@ -9,8 +9,12 @@ public class UserSettingsConfiguration : IEntityTypeConfiguration<UserSettings>
     public void Configure(EntityTypeBuilder<UserSettings> builder)
     {
         builder.ToTable("UserSettings");
-        builder.HasKey(s => s.Id);
-        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.HasKey(s => s.UserId);
+
+        builder.HasOne(s => s.User)
+               .WithOne(u => u.Settings)
+               .HasForeignKey<UserSettings>(s => s.UserId)
+               .OnDelete(DeleteBehavior.Cascade);
 
         builder.Property(s => s.FocusDurationMinutes).HasDefaultValue(25);
         builder.Property(s => s.ShortBreakMinutes).HasDefaultValue(5);
