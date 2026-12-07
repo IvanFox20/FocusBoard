@@ -1,4 +1,5 @@
-﻿using FocusBoard.Server.Features.Auth;
+using FocusBoard.Server.Features.Auth;
+using FocusBoard.Server.Features.Health;
 using FocusBoard.Server.Features.Projects;
 using FocusBoard.Server.Features.Sessions;
 using FocusBoard.Server.Features.Settings;
@@ -47,7 +48,8 @@ public static class PipelineExtensions
         app.UseAuthorization();
 
         // ── Эндпоинты ─────────────────────────────────────────
-        app.MapAuthEndpoints();       // /api/auth/register, /api/auth/login
+        app.MapHealthEndpoints();
+        app.MapAuthEndpoints();
         app.MapProjectsEndpoints();
         app.MapTasksEndpoints();
         app.MapTagsEndpoints();
