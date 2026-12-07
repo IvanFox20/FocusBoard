@@ -1,40 +1,49 @@
 ﻿using FocusBoard.Server.Data;
+using FocusBoard.Server.Domain;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace FocusBoard.Server.Tests.Infrastructure;
 
-/// <summary>
-/// Обёртка над SQLite in-memory БД для интеграционных тестов.
-/// Создаёт свежую БД на каждый тест (в конструкторе) и удаляет её в Dispose.
-/// </summary>
 public sealed class TestDatabase : IDisposable
 {
     private readonly SqliteConnection _connection;
 
-    /// <summary>
-    /// DbContext, подключённый к in-memory SQLite.
-    /// Используйте его для seed-данных и проверок после вызова хендлера.
-    /// </summary>
     public AppDbContext Db { get; }
 
     public TestDatabase()
     {
-        // "DataSource=:memory:" — специальная строка, означающая "БД в памяти"
         _connection = new SqliteConnection("DataSource=:memory:");
-        _connection.Open();  // ОБЯЗАТЕЛЬНО: соединение должно быть открыто,
-                             // пока живёт БД. Если закрыть — БД исчезнет.
+        _connection.Open();
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_connection)
             .Options;
 
         Db = new AppDbContext(options);
-
-        // EnsureCreated создаёт схему из текущих IEntityTypeConfiguration.
-        // Не использует миграции — для тестов это правильно: мы тестируем
-        // текущую модель, а не историю её изменений.
         Db.Database.EnsureCreated();
+    }
+
+    /// <summary>
+    /// Создаёт пользователя с дефолтными настройками и возвращает его Id.
+    /// Используется почти во всех тестах как "владелец данных".
+    /// </summary>
+    public async Task<int> CreateUserAsync(
+        string email = "test@test.com",
+        string password = "password123")
+    {
+        var user = new User
+        {
+            Email = email.ToLowerInvariant(),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password)
+        };
+        Db.Users.Add(user);
+        await Db.SaveChangesAsync();
+
+        Db.UserSettings.Add(new UserSettings { UserId = user.Id });
+        await Db.SaveChangesAsync();
+
+        return user.Id;
     }
 
     public void Dispose()

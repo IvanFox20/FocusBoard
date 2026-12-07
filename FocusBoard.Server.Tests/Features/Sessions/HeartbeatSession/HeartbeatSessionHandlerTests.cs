@@ -1,7 +1,7 @@
 ﻿using FocusBoard.Server.Domain;
 using FocusBoard.Server.Features.Sessions.Heartbeat;
 using FocusBoard.Server.Tests.Infrastructure;
-
+using Microsoft.EntityFrameworkCore;
 namespace FocusBoard.Server.Tests.Features.Sessions.Heartbeat;
 
 public class HeartbeatSessionHandlerTests : IDisposable
@@ -9,68 +9,65 @@ public class HeartbeatSessionHandlerTests : IDisposable
     private readonly TestDatabase _testDb;
     private readonly HybridCacheSpy _cache;
     private readonly HeartbeatSessionHandler _handler;
+    private readonly int _userId;
 
     public HeartbeatSessionHandlerTests()
     {
         _testDb = new TestDatabase();
         _cache = new HybridCacheSpy();
-        _handler = new HeartbeatSessionHandler(_testDb.Db, _cache);
+        _handler = new HeartbeatSessionHandler(_testDb.Db);
+        _userId = _testDb.CreateUserAsync().GetAwaiter().GetResult();
     }
 
     public void Dispose() => _testDb.Dispose();
 
     [Fact]
-    public async Task Handle_updates_last_heartbeat_for_running_session()
+    public async Task Handle_updates_last_heartbeat()
     {
-        var oldHeartbeat = DateTimeOffset.UtcNow.AddMinutes(-2);
+        var old = DateTimeOffset.UtcNow.AddMinutes(-2);
         var session = new PomodoroSession
         {
+            UserId = _userId,
             Mode = SessionMode.Focus,
             Status = SessionStatus.Running,
             StartedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
-            LastHeartbeatAt = oldHeartbeat,
+            LastHeartbeatAt = old,
             PlannedDurationSeconds = 1500
         };
         _testDb.Db.PomodoroSessions.Add(session);
         await _testDb.Db.SaveChangesAsync();
 
         var before = DateTimeOffset.UtcNow.AddSeconds(-1);
-        var ok = await _handler.Handle(session.Id, CancellationToken.None);
+        var ok = await _handler.Handle(_userId, session.Id, CancellationToken.None);
         var after = DateTimeOffset.UtcNow.AddSeconds(1);
 
         Assert.True(ok);
         var updated = await _testDb.Db.PomodoroSessions.FindAsync(session.Id);
-        Assert.NotNull(updated!.LastHeartbeatAt);
-        Assert.InRange(updated.LastHeartbeatAt!.Value, before, after);
+        Assert.InRange(updated!.LastHeartbeatAt!.Value, before, after);
     }
 
     [Fact]
-    public async Task Handle_returns_false_when_session_not_found()
+    public async Task Handle_returns_false_when_not_found()
     {
-        var ok = await _handler.Handle(99999, CancellationToken.None);
-        Assert.False(ok);
+        Assert.False(await _handler.Handle(_userId, 99999, CancellationToken.None));
     }
 
-    [Theory]
-    [InlineData(SessionStatus.Completed)]
-    [InlineData(SessionStatus.Interrupted)]
-    [InlineData(SessionStatus.Skipped)]
-    public async Task Handle_returns_false_for_non_running_session(SessionStatus status)
+    [Fact]
+    public async Task Handle_returns_false_for_other_users_session()
     {
-        var session = new PomodoroSession
+        var otherUserId = await _testDb.CreateUserAsync("other@test.com");
+        _testDb.Db.PomodoroSessions.Add(new PomodoroSession
         {
+            UserId = _userId,
             Mode = SessionMode.Focus,
-            Status = status,
-            StartedAt = DateTimeOffset.UtcNow.AddMinutes(-30),
-            EndedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
-            PlannedDurationSeconds = 1500,
-            ActualDurationSeconds = 1500
-        };
-        _testDb.Db.PomodoroSessions.Add(session);
+            Status = SessionStatus.Running,
+            StartedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+            LastHeartbeatAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+            PlannedDurationSeconds = 1500
+        });
         await _testDb.Db.SaveChangesAsync();
+        var sessionId = (await _testDb.Db.PomodoroSessions.SingleAsync()).Id;
 
-        var ok = await _handler.Handle(session.Id, CancellationToken.None);
-
-        Assert.False(ok);
+        Assert.False(await _handler.Handle(otherUserId, sessionId, CancellationToken.None));
     }
 }

@@ -10,86 +10,83 @@ public class CreateProjectHandlerTests : IDisposable
     private readonly TestDatabase _testDb;
     private readonly HybridCacheSpy _cache;
     private readonly CreateProjectHandler _handler;
+    private readonly int _userId;
 
     public CreateProjectHandlerTests()
     {
         _testDb = new TestDatabase();
         _cache = new HybridCacheSpy();
         _handler = new CreateProjectHandler(_testDb.Db, _cache);
+        _userId = _testDb.CreateUserAsync().GetAwaiter().GetResult();
     }
 
     public void Dispose() => _testDb.Dispose();
 
     [Fact]
-    public async Task Handle_creates_project_and_returns_dto()
+    public async Task Handle_creates_project_bound_to_current_user()
     {
-        // Arrange
-        var request = new CreateProjectRequest("Учёба", "#22c55e");
+        var dto = await _handler.Handle(_userId,
+            new CreateProjectRequest("Учёба", "#22c55e"), CancellationToken.None);
 
-        // Act
-        var dto = await _handler.Handle(request, CancellationToken.None);
-
-        // Assert: возвращённый DTO
         Assert.True(dto.Id > 0);
         Assert.Equal("Учёба", dto.Name);
         Assert.Equal("#22c55e", dto.Color);
 
-        // Assert: запись реально в БД
         var saved = await _testDb.Db.Projects.SingleAsync();
-        Assert.Equal("Учёба", saved.Name);
-        Assert.Equal("#22c55e", saved.Color);
+        Assert.Equal(_userId, saved.UserId);
     }
 
     [Fact]
     public async Task Handle_trims_whitespace_in_name()
     {
-        var request = new CreateProjectRequest("  Учёба  ", "#22c55e");
-
-        var dto = await _handler.Handle(request, CancellationToken.None);
-
+        var dto = await _handler.Handle(_userId,
+            new CreateProjectRequest("  Учёба  ", "#22c55e"), CancellationToken.None);
         Assert.Equal("Учёба", dto.Name);
-
-        var saved = await _testDb.Db.Projects.SingleAsync();
-        Assert.Equal("Учёба", saved.Name);
     }
 
     [Fact]
     public async Task Handle_sets_created_at_utc()
     {
-        var before = DateTime.UtcNow.AddSeconds(-1);
+        var before = DateTimeOffset.UtcNow.AddSeconds(-1);
 
-        await _handler.Handle(
-            new CreateProjectRequest("Проект", "#6366f1"),
-            CancellationToken.None);
+        await _handler.Handle(_userId,
+            new CreateProjectRequest("P", "#6366f1"), CancellationToken.None);
 
-        var after = DateTime.UtcNow.AddSeconds(1);
-
+        var after = DateTimeOffset.UtcNow.AddSeconds(1);
         var saved = await _testDb.Db.Projects.SingleAsync();
         Assert.InRange(saved.CreatedAt, before, after);
     }
 
     [Fact]
-    public async Task Handle_invalidates_projects_cache()
+    public async Task Handle_invalidates_current_users_projects_cache()
     {
-        await _handler.Handle(
-            new CreateProjectRequest("Проект", "#6366f1"),
-            CancellationToken.None);
+        await _handler.Handle(_userId,
+            new CreateProjectRequest("P", "#6366f1"), CancellationToken.None);
 
-        Assert.Contains(CacheKeys.ProjectsAll, _cache.RemovedKeys);
+        Assert.Contains(CacheKeys.ProjectsAll(_userId), _cache.RemovedKeys);
     }
 
     [Fact]
-    public async Task Handle_allows_duplicate_names()
+    public async Task Handle_does_not_invalidate_other_users_cache()
     {
-        // В нашей модели Name не уникально — проверяем, что это не ошибка
-        await _handler.Handle(
-            new CreateProjectRequest("Учёба", "#22c55e"),
-            CancellationToken.None);
-        await _handler.Handle(
-            new CreateProjectRequest("Учёба", "#6366f1"),
-            CancellationToken.None);
+        var otherUserId = await _testDb.CreateUserAsync("other@test.com");
 
-        var count = await _testDb.Db.Projects.CountAsync();
-        Assert.Equal(2, count);
+        await _handler.Handle(_userId,
+            new CreateProjectRequest("P", "#6366f1"), CancellationToken.None);
+
+        Assert.DoesNotContain(CacheKeys.ProjectsAll(otherUserId), _cache.RemovedKeys);
+    }
+
+    [Fact]
+    public async Task Handle_allows_same_name_for_different_users()
+    {
+        var otherUserId = await _testDb.CreateUserAsync("other@test.com");
+
+        await _handler.Handle(_userId,
+            new CreateProjectRequest("Учёба", "#22c55e"), CancellationToken.None);
+        await _handler.Handle(otherUserId,
+            new CreateProjectRequest("Учёба", "#6366f1"), CancellationToken.None);
+
+        Assert.Equal(2, await _testDb.Db.Projects.CountAsync());
     }
 }

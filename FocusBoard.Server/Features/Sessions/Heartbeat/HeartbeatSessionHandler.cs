@@ -1,11 +1,10 @@
 ﻿using FocusBoard.Server.Data;
 using FocusBoard.Server.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Hybrid;
 
 namespace FocusBoard.Server.Features.Sessions.Heartbeat;
 
-public class HeartbeatSessionHandler(AppDbContext db, HybridCache cache)
+public class HeartbeatSessionHandler(AppDbContext db)
 {
     public async Task<bool> Handle(int userId, int id, CancellationToken ct)
     {

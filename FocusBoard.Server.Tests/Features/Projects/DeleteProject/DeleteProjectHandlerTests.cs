@@ -6,95 +6,118 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FocusBoard.Server.Tests.Features.Projects.DeleteProject;
 
-public class DeleteProjectHandlerTagTests : IDisposable
+public class DeleteProjectHandlerTests : IDisposable
 {
     private readonly TestDatabase _testDb;
     private readonly HybridCacheSpy _cache;
     private readonly DeleteProjectHandler _handler;
+    private readonly int _userId;
 
-    public DeleteProjectHandlerTagTests()
+    public DeleteProjectHandlerTests()
     {
         _testDb = new TestDatabase();
         _cache = new HybridCacheSpy();
         _handler = new DeleteProjectHandler(_testDb.Db, _cache);
+        _userId = _testDb.CreateUserAsync().GetAwaiter().GetResult();
     }
 
     public void Dispose() => _testDb.Dispose();
 
-    [Fact]
-    public async Task Handle_does_not_delete_tag_bound_only_to_project_but_makes_it_empty()
+    private async Task<Project> SeedAsync(string name = "Удалить")
     {
-        var project = new Project { Name = "A", Color = "#000" };
-        _testDb.Db.Projects.Add(project);
-
-        var tag = new Tag { Name = "T", Color = "#000" };
-        tag.Projects.Add(project);
-        _testDb.Db.Tags.Add(tag);
+        var p = new Project { Name = name, Color = "#6366f1", UserId = _userId };
+        _testDb.Db.Projects.Add(p);
         await _testDb.Db.SaveChangesAsync();
-        var tagId = tag.Id;
-
-        await _handler.Handle(project.Id, CancellationToken.None);
-
-        var saved = await _testDb.Db.Tags
-            .Include(t => t.Projects)
-            .FirstAsync(t => t.Id == tagId);
-
-        Assert.Equal("T", saved.Name);
-        Assert.False(saved.IsGlobal);
-        Assert.Empty(saved.Projects);   // стал «пустым»
+        return p;
     }
 
     [Fact]
-    public async Task Handle_keeps_tag_bound_to_other_projects()
+    public async Task Handle_returns_false_when_not_found()
     {
-        var p1 = new Project { Name = "A", Color = "#000" };
-        var p2 = new Project { Name = "B", Color = "#111" };
-        _testDb.Db.Projects.AddRange(p1, p2);
-
-        var tag = new Tag { Name = "T", Color = "#000" };
-        tag.Projects.AddRange(new[] { p1, p2 });
-        _testDb.Db.Tags.Add(tag);
-        await _testDb.Db.SaveChangesAsync();
-        var tagId = tag.Id;
-        var p2Id = p2.Id;
-
-        await _handler.Handle(p1.Id, CancellationToken.None);
-
-        var saved = await _testDb.Db.Tags
-            .Include(t => t.Projects)
-            .FirstAsync(t => t.Id == tagId);
-
-        var single = Assert.Single(saved.Projects);
-        Assert.Equal(p2Id, single.Id);
+        Assert.False(await _handler.Handle(_userId, 99999, CancellationToken.None));
     }
 
     [Fact]
-    public async Task Handle_does_not_touch_global_tags()
+    public async Task Handle_returns_false_for_other_users_project()
     {
-        var project = new Project { Name = "A", Color = "#000" };
-        _testDb.Db.Projects.Add(project);
+        var otherUserId = await _testDb.CreateUserAsync("other@test.com");
+        var project = await SeedAsync();
 
-        var globalTag = new Tag { Name = "Global", Color = "#000", IsGlobal = true };
-        _testDb.Db.Tags.Add(globalTag);
-        await _testDb.Db.SaveChangesAsync();
-        var tagId = globalTag.Id;
-
-        await _handler.Handle(project.Id, CancellationToken.None);
-
-        var saved = await _testDb.Db.Tags.FindAsync(tagId);
-        Assert.NotNull(saved);
-        Assert.True(saved!.IsGlobal);
+        Assert.False(await _handler.Handle(otherUserId, project.Id, CancellationToken.None));
+        Assert.NotNull(await _testDb.Db.Projects.FindAsync(project.Id));
     }
 
     [Fact]
-    public async Task Handle_invalidates_tags_cache()
+    public async Task Handle_deletes_project()
     {
-        var project = new Project { Name = "A", Color = "#000" };
-        _testDb.Db.Projects.Add(project);
+        var project = await SeedAsync();
+
+        Assert.True(await _handler.Handle(_userId, project.Id, CancellationToken.None));
+        Assert.Null(await _testDb.Db.Projects.FindAsync(project.Id));
+    }
+
+    [Fact]
+    public async Task Handle_cascades_task_deletion()
+    {
+        var project = await SeedAsync();
+        _testDb.Db.Tasks.AddRange(
+            new TaskItem { Title = "1", ProjectId = project.Id, SortOrder = 1 },
+            new TaskItem { Title = "2", ProjectId = project.Id, SortOrder = 2 });
         await _testDb.Db.SaveChangesAsync();
 
-        await _handler.Handle(project.Id, CancellationToken.None);
+        await _handler.Handle(_userId, project.Id, CancellationToken.None);
 
-        Assert.Contains(CacheKeys.TagsAll, _cache.RemovedKeys);
+        Assert.Equal(0, await _testDb.Db.Tasks.CountAsync());
+    }
+
+    [Fact]
+    public async Task Handle_nulls_out_session_task_ids()
+    {
+        // FK PomodoroSessions.TaskItemId — NoAction, обнуляется вручную
+        var project = await SeedAsync();
+        var task = new TaskItem { Title = "1", ProjectId = project.Id, SortOrder = 1 };
+        _testDb.Db.Tasks.Add(task);
+        await _testDb.Db.SaveChangesAsync();
+
+        _testDb.Db.PomodoroSessions.Add(new PomodoroSession
+        {
+            UserId = _userId,
+            TaskItemId = task.Id,
+            Mode = SessionMode.Focus,
+            Status = SessionStatus.Completed,
+            StartedAt = DateTimeOffset.UtcNow.AddMinutes(-30),
+            EndedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+            PlannedDurationSeconds = 1500,
+            ActualDurationSeconds = 1500
+        });
+        await _testDb.Db.SaveChangesAsync();
+
+        await _handler.Handle(_userId, project.Id, CancellationToken.None);
+
+        var session = await _testDb.Db.PomodoroSessions.SingleAsync();
+        Assert.Null(session.TaskItemId);
+    }
+
+    [Fact]
+    public async Task Handle_invalidates_project_and_task_caches()
+    {
+        var project = await SeedAsync();
+
+        await _handler.Handle(_userId, project.Id, CancellationToken.None);
+
+        Assert.Contains(CacheKeys.ProjectsAll(_userId), _cache.RemovedKeys);
+        Assert.Contains(CacheKeys.ProjectById(_userId, project.Id), _cache.RemovedKeys);
+        Assert.Contains($"tasks:user={_userId}:project={project.Id}:status=any",
+            _cache.RemovedKeys);
+    }
+
+    [Fact]
+    public async Task Handle_invalidates_stats_cache()
+    {
+        var project = await SeedAsync();
+
+        await _handler.Handle(_userId, project.Id, CancellationToken.None);
+
+        Assert.Contains(CacheKeys.StatsTag(_userId), _cache.RemovedTags);
     }
 }
