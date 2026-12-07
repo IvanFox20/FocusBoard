@@ -18,8 +18,14 @@ builder.Services.AddFeatures();
 
 var app = builder.Build();
 
-// ── 5. Миграции в dev ──────────────────────────────────────
-if (app.Environment.IsDevelopment())
+// ── 5. Миграции ────────────────────────────────────────────
+// В dev — всегда. В контейнере (Production) включаются переменной
+// Database__MigrateOnStart=true, чтобы `docker compose up` поднимал
+// готовую БД без ручного `dotnet ef database update`.
+var migrateOnStart = app.Environment.IsDevelopment()
+    || app.Configuration.GetValue<bool>("Database:MigrateOnStart");
+
+if (migrateOnStart)
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

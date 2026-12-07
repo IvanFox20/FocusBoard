@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Серверный проект ссылается на focusboard.client.esproj, поэтому
+      # при сборке тестов клиенту нужны установленные npm-зависимости.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: focusboard.client/package-lock.json
+
+      - name: Install client dependencies
+        working-directory: focusboard.client
+        run: npm ci
+
+      - name: Restore
+        run: dotnet restore FocusBoard.Server.Tests/FocusBoard.Server.Tests.csproj
+
+      - name: Test
+        run: dotnet test FocusBoard.Server.Tests/FocusBoard.Server.Tests.csproj --no-restore --nologo
+
+  client:
+    name: Client build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: focusboard.client/package-lock.json
+
+      - name: Install
+        working-directory: focusboard.client
+        run: npm ci
+
+      # type-check (vue-tsc) + vite build
+      - name: Build
+        working-directory: focusboard.client
+        run: npm run build
+
+  compose:
+    name: Compose config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # compose-файл требует MSSQL_SA_PASSWORD и JWT_SECRET из .env
+      - name: Prepare .env
+        run: cp .env.example .env
+
+      - name: Validate
+        run: docker compose config --quiet

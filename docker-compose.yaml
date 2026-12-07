@@ -1,10 +1,13 @@
 name: focusboard
 
-# Переменные подставляются из .env рядом с этим файлом (D:\FocusBoard\.env):
-#   MSSQL_SA_PASSWORD — пароль пользователя sa
-#   JWT_SECRET        — секрет подписи JWT (не короче 32 символов)
-# Если какой-то переменной нет, compose остановится с понятной ошибкой,
-# а не создаст контейнер с пустым паролем.
+# Переменные подставляются из .env рядом с этим файлом (см. .env.example):
+#   MSSQL_SA_PASSWORD  — пароль sa (обязателен)
+#   JWT_SECRET         — секрет подписи JWT, не короче 32 символов (обязателен)
+#   FRONTEND_PORT      — порт UI на хосте, по умолчанию 8080
+#
+# Одна команда для всего стека: docker compose up -d --build
+# Наружу смотрит только frontend (nginx). БД, Redis и сам API опубликованы
+# на 127.0.0.1 — они нужны хосту (dotnet run / отладка), но не сети.
 
 services:
   mssql:
@@ -15,7 +18,7 @@ services:
       MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD is required in .env}"
       MSSQL_PID: "developer"
     ports:
-      - "1433:1433"
+      - "1433:1433"   # для локального dotnet run и SSMS
     volumes:
       - mssql-data:/var/opt/mssql
     networks:
@@ -37,7 +40,7 @@ services:
     container_name: focusboard-redis
     command: redis-server --appendonly yes
     ports:
-      - "6379:6379"
+      - "6379:6379"   # для локального dotnet run
     volumes:
       - redis-data:/data
     networks:
@@ -57,12 +60,15 @@ services:
     image: focusboard-api:latest
     container_name: focusboard-api
     environment:
-      # Production: миграции EF Core сами НЕ применяются — Program.cs вызывает
-      # db.Database.Migrate() только в Development. Один раз после первого
-      # запуска: dotnet ef database update (ConnectionStrings:DataBase =
-      # "Server=localhost,1433;Database=focusboarddb;User Id=sa;Password=...;TrustServerCertificate=True")
       ASPNETCORE_ENVIRONMENT: "Production"
       ASPNETCORE_URLS: "http://+:8080"
+
+      # За прокси стоит nginx: доверяем X-Forwarded-For / X-Forwarded-Proto
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+
+      # Миграции EF Core применяются на старте — иначе после первого
+      # `docker compose up` API отвечал бы 500 на запросы к данным.
+      Database__MigrateOnStart: "true"
 
       # Имена сервисов mssql и redis резолвятся DNS внутри сети focusboard-net
       ConnectionStrings__DataBase: "Server=mssql,1433;Database=focusboarddb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
@@ -73,8 +79,8 @@ services:
       Jwt__Audience: "FocusBoard"
       Jwt__ExpirationMinutes: "10080"
     ports:
-      # 5131 снаружи, чтобы не конфликтовать с локальным dotnet run (он слушает 5130
-      # и на него смотрит прокси Vite). Так контейнер и студия могут работать вместе.
+      # Только для отладки с хоста: основной вход в API — через nginx.
+      # 5131, чтобы не занимать 5130 у локального dotnet run.
       - "5131:8080"
     depends_on:
       mssql:
@@ -98,6 +104,28 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+
+  frontend:
+    build:
+      context: ./focusboard.client
+      dockerfile: Dockerfile
+    image: focusboard-frontend:latest
+    container_name: focusboard-frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - focusboard-net
+    restart: unless-stopped
+    healthcheck:
+      # nginx:alpine содержит busybox-wget
+      test: ["CMD-SHELL", "wget -q --spider http://localhost/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   mssql-data:
