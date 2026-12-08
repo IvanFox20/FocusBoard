@@ -130,7 +130,7 @@ public class RegisterHandlerTests : IDisposable
         Assert.NotNull(response);
         Assert.NotEmpty(response.Token);
 
-        // Токен — три части через точку (header.payload.signature)
+        // JWT состоит из трёх частей: header.payload.signature
         var parts = response.Token.Split('.');
         Assert.Equal(3, parts.Length);
 

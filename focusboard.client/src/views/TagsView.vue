@@ -8,14 +8,12 @@ import type { TagDto } from '@/types'
 const store = useTagsStore()
 const projectsStore = useProjectsStore()
 
-// ── Create ─────────────────────────────────────────────────────
 const creating = ref(false)
 const newName = ref('')
 const newColor = ref('#6366f1')
 const newIsGlobal = ref(false)
 const newProjectIds = ref<number[]>([])
 
-// ── Edit ───────────────────────────────────────────────────────
 const editingId = ref<number | null>(null)
 const editingName = ref('')
 const editingColor = ref('#6366f1')
@@ -111,7 +109,6 @@ function scopeClass(tag: TagDto): string {
         </button>
       </header>
 
-      <!-- ── Create form ───────────────────────────────────── -->
       <div v-if="creating" class="edit-card">
         <div class="row">
           <input v-model="newName" placeholder="Название" />
@@ -150,7 +147,6 @@ function scopeClass(tag: TagDto): string {
 
       <ul v-else class="tag-list">
         <li v-for="tag in store.items" :key="tag.id">
-          <!-- ── Edit mode ───────────────────────────────── -->
           <template v-if="editingId === tag.id">
             <div class="row">
               <input v-model="editingName" placeholder="Название" />
@@ -185,7 +181,6 @@ function scopeClass(tag: TagDto): string {
             </div>
           </template>
 
-          <!-- ── Display mode ────────────────────────────── -->
           <template v-else>
             <TagChip :tag="tag" />
             <span class="scope" :class="scopeClass(tag)">

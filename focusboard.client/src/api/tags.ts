@@ -6,11 +6,7 @@ import type {
 } from '@/types'
 
 export const tagsApi = {
-  /**
-   * Теги для выбора в задаче.
-   * - projectId = X: глобальные + привязанные к X
-   * - projectId = null/undefined: только глобальные
-   */
+  /** Теги, доступные в проекте: глобальные + привязанные к нему. Без projectId — только глобальные. */
   getAll: async (projectId?: number | null): Promise<TagDto[]> => {
     const { data } = await api.get<TagDto[]>('/tags', {
       params: { projectId: projectId ?? undefined },
@@ -18,10 +14,7 @@ export const tagsApi = {
     return data
   },
 
-  /**
-   * Все теги без фильтра — для страницы управления.
-   * Включает глобальные, проектные и «пустые».
-   */
+  /** Все теги пользователя — для страницы управления. */
   getAllForManage: async (): Promise<TagDto[]> => {
     const { data } = await api.get<TagDto[]>('/tags', {
       params: { all: true },

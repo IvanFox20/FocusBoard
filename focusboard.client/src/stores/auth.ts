@@ -51,7 +51,6 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(USER_KEY)
   }
 
-  /** Сброс на случай прямого вызова (обычно используется logout). */
   function $reset() {
     token.value = null
     user.value = null

@@ -13,12 +13,11 @@ public class CreateTaskHandler(AppDbContext db, HybridCache cache)
         CreateTaskRequest request,
         CancellationToken ct)
     {
-        // Проект должен принадлежать пользователю
         var projectExists = await db.Projects
             .AnyAsync(p => p.Id == request.ProjectId && p.UserId == userId, ct);
         if (!projectExists) return null;
 
-        // Теги: должны принадлежать пользователю и быть доступны в проекте
+        // Теги должны быть свои и доступны в проекте (глобальные или привязанные к нему).
         var tags = await db.Tags
             .Include(t => t.Projects)
             .Where(t => request.TagIds.Contains(t.Id) && t.UserId == userId)

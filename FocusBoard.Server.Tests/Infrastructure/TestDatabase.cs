@@ -26,7 +26,6 @@ public sealed class TestDatabase : IDisposable
 
     /// <summary>
     /// Создаёт пользователя с дефолтными настройками и возвращает его Id.
-    /// Используется почти во всех тестах как "владелец данных".
     /// </summary>
     public async Task<int> CreateUserAsync(
         string email = "test@test.com",

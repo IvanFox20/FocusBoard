@@ -15,7 +15,6 @@ public class CreateTagHandler(AppDbContext db, HybridCache cache)
     {
         var trimmed = request.Name.Trim();
 
-        // Уникальность имени в рамках пользователя
         if (await db.Tags.AnyAsync(t => t.UserId == userId && t.Name == trimmed, ct))
             return null;
 
@@ -23,7 +22,6 @@ public class CreateTagHandler(AppDbContext db, HybridCache cache)
             ? new List<int>()
             : request.ProjectIds.Distinct().ToList();
 
-        // Проекты: только этого пользователя
         var projects = await db.Projects
             .Where(p => distinctProjectIds.Contains(p.Id) && p.UserId == userId)
             .ToListAsync(ct);

@@ -7,8 +7,6 @@ public class CreateProjectValidatorTests
 {
     private readonly CreateProjectValidator _validator = new();
 
-    // Theory — параметризованный тест: один метод, много входов.
-    // Если хотя бы один кейс упадёт — тест покажет, какой именно.
     [Theory]
     [InlineData("", "#6366f1", "Name")]              // пустое имя
     [InlineData("   ", "#6366f1", "Name")]           // только пробелы
@@ -23,7 +21,7 @@ public class CreateProjectValidatorTests
         result.ShouldHaveValidationErrorFor(expectedProperty);
     }
 
-    [Fact] // обычный тест — один кейс
+    [Fact]
     public void Should_pass_for_valid_input()
     {
         var result = _validator.TestValidate(

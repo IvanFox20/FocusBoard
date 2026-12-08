@@ -47,10 +47,6 @@ public class UpdateSettingsValidatorTests
         result.ShouldNotHaveAnyValidationErrors();
     }
 
-    // ============================================================
-    // WeekStartDay
-    // ============================================================
-
     [Fact]
     public void Should_fail_for_invalid_week_start_day()
     {

@@ -14,7 +14,6 @@ const FOCUS_COUNT_KEY = 'focusboard:focusCount'
 const HEARTBEAT_MS = 30_000
 
 export const useSessionsStore = defineStore('sessions', () => {
-  // ── State ──────────────────────────────────────────────
   const active = ref<ActiveSessionDto | null>(null)
   const now = ref(Date.now())
 
@@ -30,7 +29,6 @@ export const useSessionsStore = defineStore('sessions', () => {
   let tickInterval: ReturnType<typeof setInterval> | null = null
   let heartbeatInterval: ReturnType<typeof setInterval> | null = null
 
-  // ── Computed ───────────────────────────────────────────
   const isRunning = computed(() => active.value !== null)
   const isPaused = computed(() => active.value?.pausedAt != null)
   const isBusy = computed(
@@ -67,7 +65,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     )
   })
 
-  // ── Ticking ────────────────────────────────────────────
   function startTicking() {
     stopTicking()
     tickInterval = setInterval(() => {
@@ -90,7 +87,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ── Heartbeat ──────────────────────────────────────────
   function startHeartbeat() {
     stopHeartbeat()
     void sendHeartbeat()
@@ -111,7 +107,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     try {
       await sessionsApi.heartbeat(active.value.id)
     } catch {
-      // 404 — сессия уже закрыта на сервере (stale)
+      // 404 — сессия уже закрыта на сервере.
     }
   }
 
@@ -123,7 +119,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     })
   }
 
-  // ── Fetch active ───────────────────────────────────────
   async function fetchActive() {
     try {
       const result = await sessionsApi.getActive()
@@ -143,7 +138,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ── Start / Pause / Resume ─────────────────────────────
   async function start(taskItemId: number | null, mode: SessionMode) {
     starting.value = true
     try {
@@ -184,7 +178,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  // ── Finish / Interrupt / Skip ──────────────────────────
   async function finishSession(action: 'complete' | 'interrupt') {
     if (!active.value || finishing.value) return
 
@@ -253,13 +246,13 @@ export const useSessionsStore = defineStore('sessions', () => {
         try {
           await start(null, 'LongBreak')
         } catch {
-          /* ignore */
+          // Старт перерыва не удался — остаёмся в простое.
         }
       } else {
         try {
           await start(null, 'ShortBreak')
         } catch {
-          /* ignore */
+          // Старт перерыва не удался — остаёмся в простое.
         }
       }
     } else {
@@ -268,12 +261,11 @@ export const useSessionsStore = defineStore('sessions', () => {
       try {
         await start(Number.isFinite(lastTaskId) ? lastTaskId : null, 'Focus')
       } catch {
-        /* ignore */
+        // Старт фокуса не удался — остаёмся в простое.
       }
     }
   }
 
-  // ── Auto-start ─────────────────────────────────────────
   async function maybeAutoStart(finished: ActiveSessionDto) {
     const settingsStore = useSettingsStore()
     const settings = settingsStore.settings
@@ -289,13 +281,13 @@ export const useSessionsStore = defineStore('sessions', () => {
           try {
             await start(null, 'LongBreak')
           } catch {
-            /* ignore */
+            // Автозапуск перерыва не удался — остаёмся в простое.
           }
         } else {
           try {
             await start(null, 'ShortBreak')
           } catch {
-            /* ignore */
+            // Автозапуск перерыва не удался — остаёмся в простое.
           }
         }
       }
@@ -305,12 +297,11 @@ export const useSessionsStore = defineStore('sessions', () => {
       try {
         await start(Number.isFinite(lastTaskId) ? lastTaskId : null, 'Focus')
       } catch {
-        /* ignore */
+        // Автозапуск фокуса не удался — остаёмся в простое.
       }
     }
   }
 
-  // ── Focus counter ──────────────────────────────────────
   function incrementFocusCount(): number {
     focusCount.value += 1
     localStorage.setItem(FOCUS_COUNT_KEY, String(focusCount.value))
@@ -322,7 +313,6 @@ export const useSessionsStore = defineStore('sessions', () => {
     localStorage.removeItem(FOCUS_COUNT_KEY)
   }
 
-  // ── Helpers ────────────────────────────────────────────
   function toActive(s: SessionDto): ActiveSessionDto {
     const startedMs = new Date(s.startedAt).getTime()
     const anchorMs = s.pausedAt
@@ -352,7 +342,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     return `${m}:${sec}`
   }
 
-  // ── Reset (вызывается из App.vue при логауте) ─────────
+  // Вызывается из App.vue при логауте.
   function $reset() {
     stopTicking()
     stopHeartbeat()
@@ -370,9 +360,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     localStorage.removeItem(LAST_TASK_KEY)
   }
 
-  // ── Return ─────────────────────────────────────────────
   return {
-    // state
     active,
     starting,
     finishing,
@@ -380,14 +368,12 @@ export const useSessionsStore = defineStore('sessions', () => {
     skipping,
     focusCount,
 
-    // computed
     isRunning,
     isPaused,
     isBusy,
     remaining,
     progress,
 
-    // actions
     fetchActive,
     start,
     pause,
@@ -396,16 +382,12 @@ export const useSessionsStore = defineStore('sessions', () => {
     interrupt,
     finishSession,
 
-    // counter
     resetFocusCount,
 
-    // heartbeat
     sendHeartbeat,
 
-    // utils
     formatTime,
 
-    // reset
     $reset,
   }
 })

@@ -19,7 +19,7 @@ public class UpdateTaskHandler(AppDbContext db, HybridCache cache)
             .FirstOrDefaultAsync(t => t.Id == id && t.Project.UserId == userId, ct);
         if (task is null) return null;
 
-        // Теги — только пользователя и только доступные в проекте задачи
+        // Теги должны быть свои и доступны в проекте задачи.
         var tags = await db.Tags
             .Include(t => t.Projects)
             .Where(t => request.TagIds.Contains(t.Id) && t.UserId == userId)

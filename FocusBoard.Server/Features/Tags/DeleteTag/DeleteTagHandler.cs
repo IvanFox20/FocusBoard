@@ -15,7 +15,7 @@ public class DeleteTagHandler(AppDbContext db, HybridCache cache)
             .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, ct);
         if (tag is null) return false;
 
-        // Явно очищаем join-таблицы — иначе SQLite упадёт с FK
+        // FK TagId — NoAction, каскада нет: join-записи чистим вручную.
         tag.Tasks.Clear();
         tag.Projects.Clear();
 

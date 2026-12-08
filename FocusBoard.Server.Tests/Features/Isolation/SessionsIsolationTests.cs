@@ -41,7 +41,6 @@ public class SessionsIsolationTests : IDisposable
 
         Assert.Null(bobActive);
 
-        // А у Алисы — есть
         var aliceActive = await _getActive.Handle(_aliceId, CancellationToken.None);
         Assert.NotNull(aliceActive);
     }

@@ -1,14 +1,10 @@
-// ============================================================
-// Enums (совпадают с FocusBoard.Server.Domain)
-// ============================================================
-
+// Совпадают с FocusBoard.Server.Domain.
 export type TaskItemPriority = 'Low' | 'Medium' | 'High'
 export type TaskItemStatus = 'Todo' | 'InProgress' | 'Done'
 
 export const TASK_ITEM_PRIORITIES: TaskItemPriority[] = ['Low', 'Medium', 'High']
 
-// Статусы, которые видит пользователь. InProgress остаётся в модели и API
-// (TaskItemStatus), но интерфейс его не выставляет и не предлагает в фильтре.
+// InProgress остаётся в модели и API, но UI его не показывает и не предлагает в фильтре.
 export const TASK_STATUSES: TaskItemStatus[] = ['Todo', 'Done']
 
 export const PRIORITY_LABELS: Record<TaskItemPriority, string> = {
@@ -23,17 +19,10 @@ export const STATUS_LABELS: Record<TaskItemStatus, string> = {
   Done: 'Выполнено',
 }
 
-/**
- * Подпись статуса для UI. «В работе» из интерфейса убран, поэтому
- * легаси-задачи со статусом InProgress показываем как «К выполнению».
- */
+/** InProgress в интерфейсе нет, поэтому такие задачи показываем как «К выполнению». */
 export function statusLabel(status: TaskItemStatus): string {
   return status === 'InProgress' ? STATUS_LABELS.Todo : STATUS_LABELS[status]
 }
-
-// ============================================================
-// Projects
-// ============================================================
 
 export interface CreateProjectRequest {
   name: string
@@ -63,10 +52,6 @@ export interface UpdateProjectProjectDto {
   name: string
   color: string
 }
-
-// ============================================================
-// Tasks
-// ============================================================
 
 export interface CreateTaskRequest {
   title: string
@@ -113,10 +98,6 @@ export interface TaskFormPayload {
   estimateMinutes: number | null
   tagIds: number[]
 }
-
-// ============================================================
-// Sessions & Settings
-// ============================================================
 
 export type SessionMode = 'Focus' | 'ShortBreak' | 'LongBreak'
 export type SessionStatus = 'Running' | 'Completed' | 'Interrupted' | 'Skipped'
@@ -193,10 +174,6 @@ export interface StartSessionRequest {
   mode: SessionMode
 }
 
-// ============================================================
-// Stats
-// ============================================================
-
 export type StatsPeriod = 'week' | 'month' | 'year'
 
 export const STATS_PERIOD_LABELS: Record<StatsPeriod, string> = {
@@ -230,10 +207,6 @@ export interface GetStatsResponse {
   buckets: StatsBucketDto[]
 }
 
-// ============================================================
-// Tags
-// ============================================================
-
 export interface TagDto {
   id: number
   name: string
@@ -256,10 +229,6 @@ export interface UpdateTagRequest {
   projectIds: number[]
 }
 
-
-// ============================================================
-// Auth
-// ============================================================
 export interface AuthUser {
   id: number
   email: string

@@ -31,33 +31,27 @@ public static class FeatureExtensions
 {
     public static IServiceCollection AddFeatures(this IServiceCollection services)
     {
-        // ── Валидаторы (сканирование) ─────────────────────────
         services.AddValidatorsFromAssemblyContaining<Program>(
             includeInternalTypes: true);
 
-        // ── Auth ──────────────────────────────────────────────
         services.AddScoped<RegisterHandler>();
         services.AddScoped<LoginHandler>();
 
-        // ── Projects ──────────────────────────────────────────
         services.AddScoped<CreateProjectHandler>();
         services.AddScoped<GetProjectsHandler>();
         services.AddScoped<UpdateProjectHandler>();
         services.AddScoped<DeleteProjectHandler>();
 
-        // ── Tasks ─────────────────────────────────────────────
         services.AddScoped<CreateTaskHandler>();
         services.AddScoped<GetTasksHandler>();
         services.AddScoped<UpdateTaskHandler>();
         services.AddScoped<DeleteTaskHandler>();
 
-        // ── Tags ──────────────────────────────────────────────
         services.AddScoped<GetTagsHandler>();
         services.AddScoped<CreateTagHandler>();
         services.AddScoped<UpdateTagHandler>();
         services.AddScoped<DeleteTagHandler>();
 
-        // ── Sessions ──────────────────────────────────────────
         services.AddScoped<StartSessionHandler>();
         services.AddScoped<CompleteSessionHandler>();
         services.AddScoped<InterruptSessionHandler>();
@@ -67,11 +61,9 @@ public static class FeatureExtensions
         services.AddScoped<GetActiveSessionHandler>();
         services.AddScoped<HeartbeatSessionHandler>();
 
-        // ── Settings ──────────────────────────────────────────
         services.AddScoped<GetSettingsHandler>();
         services.AddScoped<UpdateSettingsHandler>();
 
-        // ── Stats ─────────────────────────────────────────────
         services.AddScoped<GetStatsHandler>();
 
         return services;

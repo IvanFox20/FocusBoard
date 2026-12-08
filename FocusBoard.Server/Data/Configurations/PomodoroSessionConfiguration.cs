@@ -17,18 +17,15 @@ public class PomodoroSessionConfiguration : IEntityTypeConfiguration<PomodoroSes
         builder.Property(s => s.StartedAt).IsRequired();
         builder.Property(s => s.PlannedDurationSeconds).IsRequired();
 
-        // ── User: каскад (удаление юзера → его сессии) ─────────
         builder.Property(s => s.UserId).IsRequired();
         builder.HasOne(s => s.User)
                .WithMany(u => u.Sessions)
                .HasForeignKey(s => s.UserId)
                .OnDelete(DeleteBehavior.Cascade);
 
-        // ── Task: NoAction ────────────────────────────────────
-        // Cascade через UserId + SetNull через TaskId → multiple cascade paths,
-        // SQL Server не разрешает. Поэтому TaskItemId = NoAction.
-        // При удалении задачи/проекта DeleteTaskHandler/DeleteProjectHandler
-        // явно обнуляют TaskItemId у связанных сессий перед Remove.
+        // Cascade по UserId и SetNull по TaskId дают multiple cascade paths,
+        // которые SQL Server не разрешает. Поэтому TaskItemId — NoAction,
+        // а DeleteTaskHandler/DeleteProjectHandler обнуляют его вручную.
         builder.HasOne(s => s.TaskItem)
                .WithMany(t => t.PomodoroSessions)
                .HasForeignKey(s => s.TaskItemId)

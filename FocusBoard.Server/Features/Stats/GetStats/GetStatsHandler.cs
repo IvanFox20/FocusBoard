@@ -125,10 +125,6 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
             dayStreak, daysAccessed, bucketDtos);
     }
 
-    // ════════════════════════════════════════════════════════════
-    // Period range
-    // ════════════════════════════════════════════════════════════
-
     private static (DateTimeOffset From, DateTimeOffset To) GetPeriodRange(
         string period,
         DateTimeOffset nowLocal,
@@ -159,10 +155,6 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
         }
     }
 
-    // ════════════════════════════════════════════════════════════
-    // Buckets
-    // ════════════════════════════════════════════════════════════
-
     private static List<BucketAccumulator> BuildBuckets(
         string period,
         DateTimeOffset nowLocal,
@@ -176,8 +168,7 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
         {
             case "month":
                 {
-                    // Календарные недели, начиная с выбранного дня.
-                    // Может быть 4, 5 или 6 бакетов в зависимости от месяца.
+                    // Календарные недели от выбранного дня недели: 4–6 бакетов на месяц.
                     var firstOfMonth = new DateTime(nowLocal.Year, nowLocal.Month, 1);
                     var lastOfMonth = firstOfMonth.AddMonths(1).AddDays(-1);
 
@@ -245,10 +236,6 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
         return buckets;
     }
 
-    // ════════════════════════════════════════════════════════════
-    // Week helpers
-    // ════════════════════════════════════════════════════════════
-
     private static DayOfWeek ToDayOfWeek(WeekStartDay w) => w switch
     {
         WeekStartDay.Monday => DayOfWeek.Monday,
@@ -258,8 +245,8 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
     };
 
     /// <summary>
-    /// Сколько дней назад от <paramref name="dow"/> до ближайшего
-    /// <paramref name="weekStart"/>. Работает для любого стартового дня.
+    /// Сколько дней назад от <paramref name="dow"/> до <paramref name="weekStart"/>
+    /// (для любого дня начала недели).
     /// </summary>
     private static int DaysFromWeekStart(DayOfWeek dow, DayOfWeek weekStart)
     {
@@ -286,13 +273,9 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
         return $"{from.Day:00}.{from.Month:00}–{to.Day:00}.{to.Month:00}";
     }
 
-    // ════════════════════════════════════════════════════════════
-    // Streak
-    // ════════════════════════════════════════════════════════════
-
     /// <summary>
-    /// Consecutive days ending today (или вчера, если сегодня ещё нет фокуса).
-    /// 0 — если и сегодня, и вчера нет фокуса.
+    /// Сколько дней подряд идёт фокус, считая от сегодняшнего (или вчерашнего,
+    /// если сегодня фокуса ещё не было). 0 — если нет ни сегодня, ни вчера.
     /// </summary>
     private static int ComputeStreak(HashSet<DateTime> days, DateTime today)
     {
@@ -311,10 +294,6 @@ public class GetStatsHandler(AppDbContext db, HybridCache cache)
         }
         return streak;
     }
-
-    // ════════════════════════════════════════════════════════════
-    // Accumulators
-    // ════════════════════════════════════════════════════════════
 
     private sealed class BucketAccumulator
     {

@@ -11,7 +11,6 @@ public class StartSessionValidator : AbstractValidator<StartSessionRequest>
             .GreaterThan(0)
             .When(x => x.TaskItemId.HasValue);
 
-        // Focus обычно запускается с задачей, но не обязательно
-        // (можно фокусироваться «просто так»)
+        // TaskItemId не обязателен: фокус можно запустить без задачи.
     }
 }

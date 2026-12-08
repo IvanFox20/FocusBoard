@@ -9,10 +9,7 @@ const auth = useAuthStore()
 
 const isAuthed = computed(() => auth.isAuthenticated)
 
-/**
- * Назад по истории, если она есть. Иначе кнопка «Назад» не сделала бы
- * ничего (страница открыта по прямой ссылке из новой вкладки).
- */
+/** Назад по истории; если её нет (прямая ссылка) — на задачи или логин. */
 function goBack() {
   if (window.history.state?.back) {
     router.back()

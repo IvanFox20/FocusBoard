@@ -15,7 +15,6 @@ public class TagConfiguration : IEntityTypeConfiguration<Tag>
         builder.Property(t => t.Color).HasMaxLength(7).IsRequired();
         builder.Property(t => t.IsGlobal).HasDefaultValue(false);
 
-        // Имя уникально в рамках пользователя
         builder.HasIndex(t => new { t.UserId, t.Name }).IsUnique();
 
         builder.HasOne(t => t.User)
@@ -23,12 +22,10 @@ public class TagConfiguration : IEntityTypeConfiguration<Tag>
                .HasForeignKey(t => t.UserId)
                .OnDelete(DeleteBehavior.Cascade);
 
-        // ── TagProject ─────────────────────────────────────────
-        // ProjectId — Cascade (при удалении проекта join-записи удаляются автоматически)
-        // TagId    — NoAction (иначе SQL Server ругается на multiple cascade paths:
-        //            Users → Projects → TagProject и Users → Tags → TagProject).
-        //            При удалении тега DeleteTagHandler делает tag.Projects.Clear(),
-        //            и EF Core генерирует DELETE FROM TagProject вручную.
+        // ProjectId — Cascade: join-записи уходят вместе с проектом.
+        // TagId — NoAction: иначе multiple cascade paths
+        // (Users → Projects → TagProject и Users → Tags → TagProject).
+        // DeleteTagHandler сам делает tag.Projects.Clear().
         builder.HasMany(t => t.Projects)
                .WithMany(p => p.Tags)
                .UsingEntity<Dictionary<string, object>>(
@@ -48,9 +45,8 @@ public class TagConfiguration : IEntityTypeConfiguration<Tag>
                        j.HasIndex("ProjectId");
                    });
 
-        // ── TagTaskItem ────────────────────────────────────────
-        // TaskId — Cascade (удаление задачи через DeleteTaskHandler — join-записи тоже)
-        // TagId  — NoAction (та же причина; DeleteTagHandler делает tag.Tasks.Clear())
+        // TaskId — Cascade: join-записи уходят вместе с задачей.
+        // TagId — NoAction по той же причине; DeleteTagHandler делает tag.Tasks.Clear().
         builder.HasMany(t => t.Tasks)
                .WithMany(t => t.Tags)
                .UsingEntity<Dictionary<string, object>>(

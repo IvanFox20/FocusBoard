@@ -5,19 +5,11 @@ namespace FocusBoard.Server.Common;
 
 public static class CacheKeys
 {
-    // ============================================================
-    // Проекты
-    // ============================================================
-
     public static string ProjectsAll(int userId)
         => $"projects:user={userId}:all";
 
     public static string ProjectById(int userId, int id)
         => $"projects:user={userId}:id={id}";
-
-    // ============================================================
-    // Задачи
-    // ============================================================
 
     public static string Tasks(int userId, int? projectId, TaskItemStatus? status)
         => $"tasks:user={userId}:project={projectId?.ToString() ?? "any"}:status={status?.ToString() ?? "any"}";
@@ -34,23 +26,11 @@ public static class CacheKeys
         }
     }
 
-    // ============================================================
-    // Сессии
-    // ============================================================
-
     public static string SessionsActive(int userId)
         => $"sessions:user={userId}:active";
 
-    // ============================================================
-    // Настройки
-    // ============================================================
-
     public static string SettingsCurrent(int userId)
         => $"settings:user={userId}";
-
-    // ============================================================
-    // Теги
-    // ============================================================
 
     public static string TagsAll(int userId)
         => $"tags:user={userId}:all";
@@ -59,8 +39,8 @@ public static class CacheKeys
         => $"tags:user={userId}:project={projectId?.ToString() ?? "any"}";
 
     /// <summary>
-    /// Инвалидирует все кэши тегов пользователя. Простой и надёжный
-    /// способ — не отслеживать, какие проекты затронул тег.
+    /// Сбрасывает весь кэш тегов пользователя: проще, чем отслеживать,
+    /// какие проекты затронуты.
     /// </summary>
     public static async Task InvalidateAllTags(
         HybridCache cache,
@@ -74,14 +54,8 @@ public static class CacheKeys
             await cache.RemoveAsync(TagsByProject(userId, pid), ct);
     }
 
-    // ============================================================
-    // Статистика
-    // ============================================================
-
     /// <summary>
-    /// Тег для всех ключей статистики конкретного пользователя.
-    /// Отдельный тег на юзера — чтобы инвалидация одного не трогала
-    /// кэш других.
+    /// Тег всех ключей статистики пользователя: инвалидация не задевает чужие кэши.
     /// </summary>
     public static string StatsTag(int userId)
         => $"stats:user={userId}";
@@ -103,16 +77,11 @@ public static class CacheKeys
     }
 
     /// <summary>
-    /// Инвалидирует все закэшированные варианты статистики пользователя.
-    /// Вызывать после любой операции, которая меняет фокус-сессии
-    /// или настройки, влияющие на бакеты (WeekStartDay).
+    /// Инвалидирует всю статистику пользователя. Вызывать после изменений
+    /// сессий и настроек, влияющих на бакеты (WeekStartDay).
     /// </summary>
     public static Task InvalidateStats(HybridCache cache, int userId, CancellationToken ct = default)
         => cache.RemoveByTagAsync(StatsTag(userId), ct).AsTask();
-
-    // ============================================================
-    // Heartbeat
-    // ============================================================
 
     public static readonly TimeSpan HeartbeatStaleThreshold = TimeSpan.FromMinutes(2);
 }

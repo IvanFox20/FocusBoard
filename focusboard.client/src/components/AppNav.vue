@@ -69,7 +69,6 @@ function handleLogout() {
     text-decoration: none;
   }
 
-  /* Зона кота — зажата между брендом и кнопками */
   .cat-zone {
     position: relative;
     height: 28px;

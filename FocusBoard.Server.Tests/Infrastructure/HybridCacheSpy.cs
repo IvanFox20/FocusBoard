@@ -3,11 +3,8 @@
 namespace FocusBoard.Server.Tests.Infrastructure;
 
 /// <summary>
-/// Spy-замена HybridCache.
-///
-/// GetOrCreateAsync ВСЕГДА вызывает фабрику (тест всегда идёт в БД).
-/// RemoveAsync записывает ключ в RemovedKeys.
-/// RemoveByTagAsync записывает тег в RemovedTags.
+/// Spy-замена HybridCache: GetOrCreateAsync всегда вызывает фабрику (тест идёт в БД),
+/// RemoveAsync и RemoveByTagAsync запоминают ключи и теги.
 /// </summary>
 public sealed class HybridCacheSpy : HybridCache
 {

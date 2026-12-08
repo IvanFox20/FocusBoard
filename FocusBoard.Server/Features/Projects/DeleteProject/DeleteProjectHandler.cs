@@ -14,7 +14,8 @@ public class DeleteProjectHandler(AppDbContext db, HybridCache cache)
             .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId, ct);
         if (project is null) return false;
 
-        // 1. Обнулить TaskItemId у сессий всех задач проекта (FK — NoAction)
+        // Сессии не удаляются каскадом (FK TaskItemId — NoAction), поэтому
+        // сначала отвязываем их от задач проекта.
         var sessionTaskIds = await db.Tasks
             .Where(t => t.ProjectId == id)
             .Select(t => t.Id)
@@ -29,11 +30,10 @@ public class DeleteProjectHandler(AppDbContext db, HybridCache cache)
             foreach (var s in sessions) s.TaskItemId = null;
         }
 
-        // 2. Удалить проект (каскадом — Tasks, TagProject, TagTaskItem)
         db.Projects.Remove(project);
         await db.SaveChangesAsync(ct);
 
-        // 3. Инвалидация кэшей
+        // Чистим кэш проекта, его задач, тегов и статистики.
         await cache.RemoveAsync(CacheKeys.ProjectsAll(userId), ct);
         await cache.RemoveAsync(CacheKeys.ProjectById(userId, id), ct);
 

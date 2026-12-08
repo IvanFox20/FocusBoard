@@ -42,7 +42,6 @@ public class SettingsIsolationTests : IDisposable
         Assert.Equal(50, aliceSettings.FocusDurationMinutes);
         Assert.False(aliceSettings.ShowCat);
 
-        // Боб — дефолтные
         Assert.Equal(25, bobSettings.FocusDurationMinutes);
         Assert.True(bobSettings.ShowCat);
     }
@@ -50,17 +49,16 @@ public class SettingsIsolationTests : IDisposable
     [Fact]
     public async Task Settings_cache_is_per_user()
     {
-        // Загружаем настройки обоих (промах → попадание в кэш)
+        // Оба пользователя попадают в кэш.
         await _get.Handle(_aliceId, CancellationToken.None);
         await _get.Handle(_bobId, CancellationToken.None);
 
-        // Меняем только у Алисы
         await _update.Handle(_aliceId,
             new UpdateSettingsRequest(50, 10, 20, 3, false, false,
                 WeekStartDay.Monday, true),
             CancellationToken.None);
 
         var bobSettings = await _get.Handle(_bobId, CancellationToken.None);
-        Assert.Equal(25, bobSettings.FocusDurationMinutes);   // не изменилось
+        Assert.Equal(25, bobSettings.FocusDurationMinutes);
     }
 }

@@ -16,7 +16,7 @@ public class DeleteTaskHandler(AppDbContext db, HybridCache cache)
 
         var projectId = task.ProjectId;
 
-        // Явно отвязываем сессии (TaskItemId = null), т.к. FK — NoAction
+        // FK TaskItemId — NoAction, поэтому сессии отвязываем вручную.
         var sessions = await db.PomodoroSessions
             .Where(s => s.TaskItemId == id)
             .ToListAsync(ct);

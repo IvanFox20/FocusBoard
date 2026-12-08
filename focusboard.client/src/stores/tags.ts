@@ -8,7 +8,7 @@ export const useTagsStore = defineStore('tags', () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
 
-  /** Для TagSelector: доступные в проекте (глобальные + привязанные к projectId). */
+  /** Для TagSelector: глобальные теги + привязанные к проекту. */
   async function fetch(projectId: number | null = null) {
     loading.value = true
     error.value = null
@@ -21,7 +21,7 @@ export const useTagsStore = defineStore('tags', () => {
     }
   }
 
-  /** Для TagsView: все теги без фильтра (all=true). */
+  /** Для страницы управления: все теги пользователя, без фильтра по проекту. */
   async function fetchAllForManage() {
     loading.value = true
     error.value = null

@@ -21,8 +21,7 @@ const router = createRouter({
     { path: '/stats', name: 'stats', component: StatsView },
     { path: '/settings', name: 'settings', component: SettingsView },
 
-    // 404: ловит всё, что не совпало с маршрутами выше.
-    // Обязательно последним — vue-router берёт первый подходящий маршрут.
+    // 404 ловит всё остальное, поэтому должен идти последним.
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView, meta: { public: true } },
   ],
 })
@@ -30,14 +29,12 @@ const router = createRouter({
 router.beforeEach((to) => {
   const auth = useAuthStore()
 
-  // Приватные страницы — только после входа
+  // Всё, что не помечено public, доступно только после входа.
   if (!to.meta.public && !auth.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  // Вход и регистрация авторизованному не нужны.
-  // 404 сюда не попадает: она public, но не guestOnly — иначе
-  // авторизованного пользователя с неизвестного адреса уводило бы на /tasks.
+  // 404 сюда не попадает: она public, но не guestOnly.
   if (to.meta.guestOnly && auth.isAuthenticated) {
     return { name: 'tasks' }
   }

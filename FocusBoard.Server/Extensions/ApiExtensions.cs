@@ -12,7 +12,6 @@ public static class ApiExtensions
         this IServiceCollection services,
         IWebHostEnvironment environment)
     {
-        // ── Swagger ────────────────────────────────────────────
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>
         {
@@ -42,7 +41,6 @@ public static class ApiExtensions
                 options.IncludeXmlComments(xmlPath, includeControllerXmlComments: true);
             }
 
-            // ── JWT в Swagger UI ──────────────────────────────
             options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
             {
                 Name = "Authorization",
@@ -59,7 +57,6 @@ public static class ApiExtensions
             });
         });
 
-        // ── CORS ──────────────────────────────────────────────
         services.AddCors(options =>
         {
             options.AddPolicy(DevCorsPolicy, policy =>
@@ -75,16 +72,13 @@ public static class ApiExtensions
             });
         });
 
-        // ── ProblemDetails ────────────────────────────────────
         services.AddProblemDetails();
 
-        // ── JSON: enum как строки ─────────────────────────────
         services.ConfigureHttpJsonOptions(options =>
         {
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
         });
 
-        // ── RateLimiter ───────────────────────────────────────
         services.AddRateLimiter(options =>
         {
             options.AddFixedWindowLimiter("sessions", opt =>

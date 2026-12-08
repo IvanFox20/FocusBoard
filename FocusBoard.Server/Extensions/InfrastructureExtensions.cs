@@ -11,7 +11,6 @@ public static class InfrastructureExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // ── База данных ─────────────────────────────────────────
         services.AddDbContext<AppDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("DataBase"),
@@ -20,14 +19,12 @@ public static class InfrastructureExtensions
                     maxRetryDelay: TimeSpan.FromSeconds(5),
                     errorNumbersToAdd: null)));
 
-        // ── Redis как IDistributedCache (L2) ───────────────────
         services.AddStackExchangeRedisCache(options =>
         {
             options.Configuration = configuration.GetConnectionString("Redis");
             options.InstanceName = "FocusBoard:";
         });
 
-        // ── HybridCache (L1 in-memory + L2 Redis) ──────────────
         services.AddHybridCache(options =>
         {
             options.DefaultEntryOptions = new HybridCacheEntryOptions
@@ -37,11 +34,9 @@ public static class InfrastructureExtensions
             };
         });
 
-        // ── Текущий пользователь ───────────────────────────────
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
 
-        // ── JWT ────────────────────────────────────────────────
         services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
         services.AddScoped<JwtTokenService>();
 

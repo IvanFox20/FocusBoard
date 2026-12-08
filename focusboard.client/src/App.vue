@@ -18,12 +18,7 @@ const tasksStore = useTasksStore()
 const tagsStore = useTagsStore()
 const statsStore = useStatsStore()
 
-/**
-   * Загружает данные, которые нужны на любой странице
-   * (настройки, активная сессия). Вызывается:
-   *  - при первом монтировании (если уже авторизован — например, после F5)
-   *  - при логине (isAuthenticated false → true)
-   */
+/** Настройки и активная сессия нужны на любой странице. */
 async function loadUserData() {
     if (!auth.isAuthenticated) return
 
@@ -35,9 +30,7 @@ async function loadUserData() {
 
 onMounted(loadUserData)
 
-// После логина (false → true) — загрузить данные.
-// После логаута (true → false) — почистить сторы, чтобы следующий
-// пользователь не увидел данные предыдущего.
+// После логаута чистим сторы, чтобы следующий пользователь не увидел чужие данные.
 watch(
     () => auth.isAuthenticated,
     async (isAuth) => {
@@ -105,7 +98,6 @@ watch(
     color: #6366f1;
   }
 
-  /* Каркас: nav сверху, страница — на всё остальное */
   .app {
     display: flex;
     flex-direction: column;

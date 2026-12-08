@@ -60,7 +60,6 @@ public class ProjectsIsolationTests : IDisposable
 
         Assert.Null(result);
 
-        // Проект не изменился
         var saved = await _testDb.Db.Projects.FindAsync(aliceProject.Id);
         Assert.Equal("Alice P", saved!.Name);
     }

@@ -56,7 +56,7 @@ function formatHours(seconds: number): string {
 const chartOption = computed(() => {
     if (!store.current || store.current.buckets.length === 0) return null
 
-    // Собрать все проекты за период (в порядке появления, потом сортировка по убыванию времени)
+    // Суммарное время каждого проекта за период.
     const projectTotals = new Map<number | null, { name: string; color: string; total: number }>()
     for (const bucket of store.current.buckets) {
       for (const seg of bucket.segments) {
@@ -70,7 +70,7 @@ const chartOption = computed(() => {
       }
     }
 
-    // Отсортировать по убыванию общего времени — крупные проекты "снизу"
+    // По возрастанию: крупные проекты оказываются сверху стека.
     const orderedProjects = [...projectTotals.entries()]
       .sort((a, b) => a[1].total - b[1].total)
       .map(([id, info]) => ({ id, ...info }))

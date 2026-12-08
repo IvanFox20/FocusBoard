@@ -67,7 +67,6 @@ public class StartSessionHandler(AppDbContext db, HybridCache cache)
             }
         }
 
-        // Задача — должна принадлежать пользователю
         if (request.TaskItemId.HasValue)
         {
             var exists = await db.Tasks

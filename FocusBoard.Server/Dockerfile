@@ -1,4 +1,4 @@
-# ── Стадия 1: build ──────────────────────────────────────────
+# Стадия 1: сборка и публикация.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
@@ -13,7 +13,7 @@ RUN dotnet publish FocusBoard.Server.csproj \
     -o /app/publish \
     /p:UseAppHost=false
 
-# ── Стадия 2: runtime ────────────────────────────────────────
+# Стадия 2: запуск.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 

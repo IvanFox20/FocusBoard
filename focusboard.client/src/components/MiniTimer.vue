@@ -6,7 +6,6 @@ import { SESSION_MODE_ICONS } from '@/types'
 
 const sessionsStore = useSessionsStore()
 
-// Блокируем все кнопки, пока идёт любая операция
 const isBusy = computed(
     () =>
       sessionsStore.pausing ||

@@ -20,10 +20,7 @@ const state = computed(() => {
     return 'long'
 })
 
-// В фокусе — «идущая» сцена (даже если на паузе — просто замирает)
 const isFocus = computed(() => state.value === 'focus')
-
-// Крутится помидор только когда кот реально идёт
 const isWalking = computed(() => isFocus.value && !isPaused.value)
 </script>
 
@@ -37,12 +34,8 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
           paused: isPaused,
         },
       ]">
-      <!-- ════════════════════════════════════════════════════════ -->
-      <!-- IDLE: сидит и ждёт                                        -->
-      <!-- ════════════════════════════════════════════════════════ -->
       <div v-if="state === 'idle'" class="scene scene-idle">
         <svg viewBox="0 0 60 28" class="cat-svg">
-          <!-- хвост заканчивается в теле: конец (14,13) -->
           <path d="M 16 24 Q 6 24 4 16 Q 2 8 8 6 Q 12 7 14 13"
                 fill="none"
                 stroke="#ea580c"
@@ -73,13 +66,9 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
         </svg>
       </div>
 
-      <!-- ════════════════════════════════════════════════════════ -->
-      <!-- FOCUS: толкает помидор (или стоит на паузе)              -->
-      <!-- ════════════════════════════════════════════════════════ -->
       <div v-else-if="state === 'focus'" class="scene scene-focus">
         <div class="focus-inner">
           <svg viewBox="0 0 60 28" class="cat-svg">
-            <!-- хвост заканчивается в теле: конец (14,11) -->
             <path d="M 12 22 Q 4 22 2 14 Q 0 6 8 4 Q 12 5 14 11"
                   fill="none"
                   stroke="#ea580c"
@@ -134,8 +123,7 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
             <ellipse cx="54" cy="16" rx="1" ry="0.8" fill="#ec4899" />
           </svg>
 
-          <!-- Помидор: позиция переключается через animation,
-               чтобы не переворачиваться вместе с котом -->
+          <!-- Позиция переключается анимацией, чтобы помидор не переворачивался вместе с котом. -->
           <svg viewBox="0 0 16 16"
                class="tomato-svg"
                :class="{ spinning: isWalking }">
@@ -153,9 +141,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
         </div>
       </div>
 
-      <!-- ════════════════════════════════════════════════════════ -->
-      <!-- SHORT BREAK: пьёт кофе                                    -->
-      <!-- ════════════════════════════════════════════════════════ -->
       <div v-else-if="state === 'short'" class="scene scene-coffee">
         <svg viewBox="0 0 60 28" class="cat-svg">
           <path d="M 16 24 Q 6 24 4 16 Q 2 8 8 6 Q 12 7 14 13"
@@ -221,9 +206,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
         </svg>
       </div>
 
-      <!-- ════════════════════════════════════════════════════════ -->
-      <!-- LONG BREAK: спит под пальмой                              -->
-      <!-- ════════════════════════════════════════════════════════ -->
       <div v-else class="scene scene-sleep">
         <svg viewBox="0 0 70 32" class="cat-svg cat-wide">
           <rect x="58" y="6" width="2" height="20" fill="#78716c" />
@@ -275,10 +257,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
 </template>
 
 <style scoped>
-  /* ══════════════════════════════════════════════════════════════ */
-  /* Контейнер                                                      */
-  /* ══════════════════════════════════════════════════════════════ */
-
   .cat-pen {
     position: relative;
     width: 100%;
@@ -297,8 +275,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
     transition: opacity 0.3s ease;
   }
 
-    /* В фокусе — включаем walk-анимацию. На паузе — она замирает
-   через animation-play-state: paused (см. ниже). */
     .cat-wrapper.walking {
       left: 0;
       transform: translateX(0);
@@ -315,7 +291,7 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
     }
   }
 
-  /* Разворот кота синхронизирован с walk (22s × 2 = 44s) */
+  /* Разворот синхронизирован с walk: 22s × 2 = 44s */
   .cat-wrapper.walking .cat-svg {
     animation: flip 44s step-end infinite;
     transform-origin: center;
@@ -331,8 +307,7 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
     }
   }
 
-  /* ⏸ Пауза: замораживаем ВСЕ анимации в текущем кадре.
-   Кот остаётся там же, где был, помидор — в той же позиции. */
+  /* Пауза: замораживаем все анимации в текущем кадре. */
   .cat-wrapper.paused,
   .cat-wrapper.paused * {
     animation-play-state: paused !important;
@@ -360,10 +335,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
     width: 100%;
     height: 100%;
   }
-
-  /* ══════════════════════════════════════════════════════════════ */
-  /* IDLE                                                           */
-  /* ══════════════════════════════════════════════════════════════ */
 
   .scene-idle .cat-svg {
     animation: bob-slow 4s ease-in-out infinite;
@@ -394,10 +365,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
     }
   }
 
-  /* ══════════════════════════════════════════════════════════════ */
-  /* FOCUS                                                          */
-  /* ══════════════════════════════════════════════════════════════ */
-
   .leg-a {
     animation: leg-tap 0.5s ease-in-out infinite;
   }
@@ -417,10 +384,7 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
     }
   }
 
-  /* Помидор: позиция переключается step-end синхронно с flip.
-   0–22s (кот идёт вправо) — помидор справа (перед котом).
-   22–44s (кот идёт влево) — помидор слева (тоже перед котом).
-   Помидор не переворачивается (нет scaleX) — только двигается. */
+  /* Позиция переключается step-end синхронно с flip: помидор всегда перед котом. */
   .tomato-svg {
     position: absolute;
     bottom: 0;
@@ -441,7 +405,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
     }
   }
 
-  /* Вращение — только когда кот идёт (не на паузе) */
   .tomato-svg.spinning {
     animation: tomato-position 44s step-end infinite, tomato-spin 1.2s linear infinite;
   }
@@ -455,10 +418,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
       transform: rotate(360deg);
     }
   }
-
-  /* ══════════════════════════════════════════════════════════════ */
-  /* SHORT BREAK                                                    */
-  /* ══════════════════════════════════════════════════════════════ */
 
   .mug {
     transform-origin: 50px 20px;
@@ -506,10 +465,6 @@ const isWalking = computed(() => isFocus.value && !isPaused.value)
       transform: translateY(-4px);
     }
   }
-
-  /* ══════════════════════════════════════════════════════════════ */
-  /* LONG BREAK                                                     */
-  /* ══════════════════════════════════════════════════════════════ */
 
   .scene-sleep .cat-svg {
     animation: sleep-breathe 4s ease-in-out infinite;

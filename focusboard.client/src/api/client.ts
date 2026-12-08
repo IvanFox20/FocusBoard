@@ -6,7 +6,7 @@ export const api = axios.create({
   timeout: 15_000,
 })
 
-// ── Request: добавляем Bearer-токен ─────────────────────
+// Подставляем Bearer-токен во все запросы.
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('auth:token')
   if (token) {
@@ -15,7 +15,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// ── Response: 401 → разлогин и редирект ────────────────
+// 401 — токен недействителен: разлогиниваем и уводим на /login.
 api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
@@ -30,7 +30,7 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    // Retry для гонки старта (как было)
+    // Повторяем временные сбои: сеть, ответы прокси 502/503/504 и битый JSON.
     const config = error.config as (typeof error.config & { __retryCount?: number }) | undefined
     const isRetryable =
       error.code === 'ERR_NETWORK' ||

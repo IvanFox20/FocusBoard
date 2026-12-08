@@ -23,7 +23,6 @@ public class RegisterHandler(AppDbContext db, JwtTokenService jwt)
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
 
-        // Дефолтные настройки
         db.UserSettings.Add(new UserSettings { UserId = user.Id });
         await db.SaveChangesAsync(ct);
 

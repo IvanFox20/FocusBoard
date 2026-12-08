@@ -15,7 +15,6 @@ public static class PipelineExtensions
         this WebApplication app,
         IWebHostEnvironment environment)
     {
-        // ── Swagger (только в dev) ─────────────────────────────
         if (environment.IsDevelopment())
         {
             app.UseSwagger();
@@ -34,20 +33,15 @@ public static class PipelineExtensions
                .ExcludeFromDescription();
         }
 
-        // ── Общие middleware ──────────────────────────────────
         app.UseExceptionHandler();
-        // app.UseHttpsRedirection();   // отключено: нет HTTPS-профиля локально
 
         app.UseCors(ApiExtensions.DevCorsPolicy);
 
-        // ── Rate limiter ──────────────────────────────────────
         app.UseRateLimiter();
 
-        // ── Авторизация — порядок важен! ──────────────────────
         app.UseAuthentication();
         app.UseAuthorization();
 
-        // ── Эндпоинты ─────────────────────────────────────────
         app.MapHealthEndpoints();
         app.MapAuthEndpoints();
         app.MapProjectsEndpoints();
