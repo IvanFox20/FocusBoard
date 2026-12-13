@@ -33,7 +33,7 @@ public class SettingsIsolationTests : IDisposable
     {
         await _update.Handle(_aliceId,
             new UpdateSettingsRequest(50, 10, 20, 3, true, true,
-                WeekStartDay.Sunday, false),
+                WeekStartDay.Sunday, false, BellVolume: 80),
             CancellationToken.None);
 
         var aliceSettings = await _get.Handle(_aliceId, CancellationToken.None);
@@ -41,9 +41,11 @@ public class SettingsIsolationTests : IDisposable
 
         Assert.Equal(50, aliceSettings.FocusDurationMinutes);
         Assert.False(aliceSettings.ShowCat);
+        Assert.Equal(80, aliceSettings.BellVolume);
 
         Assert.Equal(25, bobSettings.FocusDurationMinutes);
         Assert.True(bobSettings.ShowCat);
+        Assert.Equal(60, bobSettings.BellVolume);
     }
 
     [Fact]
@@ -55,10 +57,11 @@ public class SettingsIsolationTests : IDisposable
 
         await _update.Handle(_aliceId,
             new UpdateSettingsRequest(50, 10, 20, 3, false, false,
-                WeekStartDay.Monday, true),
+                WeekStartDay.Monday, true, BellVolume: 90),
             CancellationToken.None);
 
         var bobSettings = await _get.Handle(_bobId, CancellationToken.None);
         Assert.Equal(25, bobSettings.FocusDurationMinutes);
+        Assert.Equal(60, bobSettings.BellVolume);
     }
 }

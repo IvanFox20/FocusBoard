@@ -23,7 +23,7 @@ public class UpdateSettingsValidatorTests
         var request = new UpdateSettingsRequest(
             focus, shortBreak, longBreak, sessions,
             AutoStartBreak: false, AutoStartNextFocus: false,
-            WeekStartDay: WeekStartDay.Monday, ShowCat: true);
+            WeekStartDay: WeekStartDay.Monday, ShowCat: true, BellVolume: 60);
 
         var result = _validator.TestValidate(request);
 
@@ -40,7 +40,7 @@ public class UpdateSettingsValidatorTests
         var request = new UpdateSettingsRequest(
             focus, shortBreak, longBreak, sessions,
             AutoStartBreak: true, AutoStartNextFocus: false,
-            WeekStartDay: WeekStartDay.Monday, ShowCat: true);
+            WeekStartDay: WeekStartDay.Monday, ShowCat: true, BellVolume: 60);
 
         var result = _validator.TestValidate(request);
 
@@ -51,7 +51,8 @@ public class UpdateSettingsValidatorTests
     public void Should_fail_for_invalid_week_start_day()
     {
         var request = new UpdateSettingsRequest(
-            25, 5, 15, 4, false, false, (WeekStartDay)999, ShowCat: true);
+            25, 5, 15, 4, false, false, (WeekStartDay)999, ShowCat: true,
+            BellVolume: 60);
 
         var result = _validator.TestValidate(request);
 
@@ -65,10 +66,39 @@ public class UpdateSettingsValidatorTests
     public void Should_pass_for_all_valid_week_start_days(WeekStartDay day)
     {
         var request = new UpdateSettingsRequest(
-            25, 5, 15, 4, false, false, day, ShowCat: true);
+            25, 5, 15, 4, false, false, day, ShowCat: true, BellVolume: 60);
 
         var result = _validator.TestValidate(request);
 
         result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(60)]
+    [InlineData(100)]
+    public void Should_pass_for_valid_bell_volume(int volume)
+    {
+        var request = new UpdateSettingsRequest(
+            25, 5, 15, 4, false, false, WeekStartDay.Monday, ShowCat: true,
+            BellVolume: volume);
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public void Should_fail_for_invalid_bell_volume(int volume)
+    {
+        var request = new UpdateSettingsRequest(
+            25, 5, 15, 4, false, false, WeekStartDay.Monday, ShowCat: true,
+            BellVolume: volume);
+
+        var result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.BellVolume);
     }
 }

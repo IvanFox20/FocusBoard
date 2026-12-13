@@ -10,4 +10,5 @@ public record UpdateSettingsRequest(
     bool AutoStartBreak,
     bool AutoStartNextFocus,
     WeekStartDay WeekStartDay,
-    bool ShowCat);
+    bool ShowCat,
+    int BellVolume);

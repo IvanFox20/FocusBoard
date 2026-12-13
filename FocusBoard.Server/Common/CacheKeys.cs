@@ -29,8 +29,9 @@ public static class CacheKeys
     public static string SessionsActive(int userId)
         => $"sessions:user={userId}:active";
 
+    // v2: в DTO настроек добавлен BellVolume — старые записи кэша не подходят.
     public static string SettingsCurrent(int userId)
-        => $"settings:user={userId}";
+        => $"settings:v2:user={userId}";
 
     public static string TagsAll(int userId)
         => $"tags:user={userId}:all";

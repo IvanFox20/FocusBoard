@@ -13,5 +13,5 @@ public class UserSettings
     public bool AutoStartNextFocus { get; set; }
     public WeekStartDay WeekStartDay { get; set; } = WeekStartDay.Monday;
     public bool ShowCat { get; set; } = true;
-
+    public int BellVolume { get; set; } = 60;
 }

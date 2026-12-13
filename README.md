@@ -65,7 +65,7 @@ npm install && npm run dev           # /api проксируется на :5130
 ## Тесты и CI
 
 ```bash
-dotnet test                    # 229 тестов сервера
+dotnet test                    # 234 теста сервера
 cd focusboard.client && npm run build   # type-check + vite build
 ```
 

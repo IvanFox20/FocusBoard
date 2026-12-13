@@ -130,7 +130,8 @@ export interface SettingsDto {
   autoStartBreak: boolean
   autoStartNextFocus: boolean
   weekStartDay: WeekStartDay
-  showCat: boolean    
+  showCat: boolean
+  bellVolume: number
 }
 
 export interface UpdateSettingsRequest {
@@ -141,7 +142,8 @@ export interface UpdateSettingsRequest {
   autoStartBreak: boolean
   autoStartNextFocus: boolean
   weekStartDay: WeekStartDay
-  showCat: boolean    
+  showCat: boolean
+  bellVolume: number
 }
 
 export interface SessionDto {

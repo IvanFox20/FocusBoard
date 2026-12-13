@@ -2,6 +2,8 @@
 import { onMounted, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
+import { installChimeUnlock } from '@/audio/chime'
+import { useTimerTab } from '@/composables/useTimerTab'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { useSessionsStore } from '@/stores/sessions'
@@ -17,6 +19,10 @@ const projectsStore = useProjectsStore()
 const tasksStore = useTasksStore()
 const tagsStore = useTagsStore()
 const statsStore = useStatsStore()
+
+// Звук и заголовок вкладки живут вне конкретной страницы.
+installChimeUnlock()
+useTimerTab()
 
 /** Настройки и активная сессия нужны на любой странице. */
 async function loadUserData() {

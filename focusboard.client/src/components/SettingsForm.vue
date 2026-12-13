@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import {
+    DEFAULT_BELL_VOLUME,
+    playCompletionChime,
+    unlockChime,
+} from '@/audio/chime'
 import type {
     SettingsDto,
     UpdateSettingsRequest,
@@ -25,6 +30,7 @@ const form = ref<UpdateSettingsRequest>({
     autoStartNextFocus: props.initial.autoStartNextFocus,
     weekStartDay: props.initial.weekStartDay,
     showCat: props.initial.showCat,
+    bellVolume: props.initial.bellVolume ?? DEFAULT_BELL_VOLUME,
 })
 
 watch(
@@ -39,9 +45,15 @@ watch(
         autoStartNextFocus: val.autoStartNextFocus,
         weekStartDay: val.weekStartDay,
         showCat: val.showCat,
+        bellVolume: val.bellVolume ?? DEFAULT_BELL_VOLUME,
       }
     },
 )
+
+function previewBell() {
+    unlockChime()
+    playCompletionChime(form.value.bellVolume)
+}
 
 function handleSubmit() {
     emit('submit', { ...form.value })
@@ -112,6 +124,34 @@ function handleSubmit() {
                :disabled="busy" />
         Автоматически запускать следующий фокус после перерыва
       </label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Звук</legend>
+
+      <div class="field">
+        <label for="bell-volume">Громкость колокольчика</label>
+        <div class="volume-control">
+          <input id="bell-volume"
+                 v-model.number="form.bellVolume"
+                 type="range"
+                 min="0"
+                 max="100"
+                 step="1"
+                 :disabled="busy" />
+          <output for="bell-volume">{{ form.bellVolume }}%</output>
+          <button type="button"
+                  class="preview-button"
+                  :disabled="busy || form.bellVolume === 0"
+                  @click="previewBell">
+            🔔 Проверить
+          </button>
+        </div>
+      </div>
+
+      <p class="sound-hint">
+        Колокольчик звучит 3 секунды в конце фокуса и перерыва. 0 % — без звука.
+      </p>
     </fieldset>
 
     <fieldset>
@@ -234,6 +274,53 @@ function handleSubmit() {
       flex-shrink: 0;
     }
 
+  .volume-control {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+    .volume-control input[type='range'] {
+      width: 180px;
+      accent-color: #6366f1;
+      cursor: pointer;
+    }
+
+    .volume-control output {
+      min-width: 3.5ch;
+      font-size: 0.875rem;
+      color: #334155;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+  .preview-button {
+    padding: 0.4rem 0.75rem;
+    border: 1px solid #c7d2fe;
+    border-radius: 4px;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 0.8125rem;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+    .preview-button:hover:not(:disabled) {
+      background: #e0e7ff;
+    }
+
+    .preview-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+  .sound-hint {
+    margin: 0;
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+
   button[type='submit'] {
     align-self: flex-start;
     padding: 0.625rem 1.25rem;
@@ -266,6 +353,16 @@ function handleSubmit() {
       .field input[type='number'] {
         width: 100%;
         text-align: left;
+      }
+
+    .volume-control {
+      width: 100%;
+    }
+
+      .volume-control input[type='range'] {
+        flex: 1;
+        width: auto;
+        min-width: 0;
       }
   }
 </style>

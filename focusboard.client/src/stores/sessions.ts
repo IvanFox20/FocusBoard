@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { sessionsApi } from '@/api/sessions'
+import { DEFAULT_BELL_VOLUME, playCompletionChime } from '@/audio/chime'
 import { useSettingsStore } from './settings'
 import { useTasksStore } from './tasks'
 import type {
@@ -185,10 +186,12 @@ export const useSessionsStore = defineStore('sessions', () => {
     finishing.value = true
     stopTicking()
     stopHeartbeat()
+    let completed = false
 
     try {
       if (action === 'complete') {
         await sessionsApi.complete(finished.id)
+        completed = true
       } else {
         await sessionsApi.interrupt(finished.id)
       }
@@ -197,6 +200,13 @@ export const useSessionsStore = defineStore('sessions', () => {
     } finally {
       active.value = null
       finishing.value = false
+    }
+
+    if (completed) {
+      const settingsStore = useSettingsStore()
+      playCompletionChime(
+        settingsStore.settings?.bellVolume ?? DEFAULT_BELL_VOLUME,
+      )
     }
 
     const tasksStore = useTasksStore()

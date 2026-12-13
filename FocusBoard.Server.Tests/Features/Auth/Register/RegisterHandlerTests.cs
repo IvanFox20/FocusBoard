@@ -65,6 +65,7 @@ public class RegisterHandlerTests : IDisposable
         Assert.Equal(15, settings.LongBreakMinutes);
         Assert.Equal(4, settings.SessionsBeforeLongBreak);
         Assert.True(settings.ShowCat);
+        Assert.Equal(60, settings.BellVolume);
     }
 
     [Fact]

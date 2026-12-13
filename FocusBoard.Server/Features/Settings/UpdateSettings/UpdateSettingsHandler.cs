@@ -31,6 +31,7 @@ public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
         settings.AutoStartNextFocus = request.AutoStartNextFocus;
         settings.WeekStartDay = request.WeekStartDay;
         settings.ShowCat = request.ShowCat;
+        settings.BellVolume = request.BellVolume;
 
         await db.SaveChangesAsync(ct);
 
@@ -47,6 +48,7 @@ public class UpdateSettingsHandler(AppDbContext db, HybridCache cache)
             settings.AutoStartBreak,
             settings.AutoStartNextFocus,
             settings.WeekStartDay,
-            settings.ShowCat);
+            settings.ShowCat,
+            settings.BellVolume);
     }
 }

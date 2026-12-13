@@ -239,6 +239,11 @@ namespace FocusBoard.Server.Migrations
                     b.Property<bool>("AutoStartNextFocus")
                         .HasColumnType("bit");
 
+                    b.Property<int>("BellVolume")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(60);
+
                     b.Property<int>("FocusDurationMinutes")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

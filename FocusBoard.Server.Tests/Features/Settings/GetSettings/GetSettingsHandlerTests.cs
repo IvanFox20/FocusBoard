@@ -31,6 +31,7 @@ public class GetSettingsHandlerTests : IDisposable
         Assert.Equal(15, dto.LongBreakMinutes);
         Assert.Equal(4, dto.SessionsBeforeLongBreak);
         Assert.True(dto.ShowCat);
+        Assert.Equal(60, dto.BellVolume);
     }
 
     [Fact]
@@ -39,11 +40,13 @@ public class GetSettingsHandlerTests : IDisposable
         var s = await _testDb.Db.UserSettings.FirstAsync(x => x.UserId == _userId);
         s.FocusDurationMinutes = 50;
         s.WeekStartDay = WeekStartDay.Sunday;
+        s.BellVolume = 25;
         await _testDb.Db.SaveChangesAsync();
 
         var dto = await _handler.Handle(_userId, CancellationToken.None);
         Assert.Equal(50, dto.FocusDurationMinutes);
         Assert.Equal(WeekStartDay.Sunday, dto.WeekStartDay);
+        Assert.Equal(25, dto.BellVolume);
     }
 
     [Fact]
@@ -61,5 +64,6 @@ public class GetSettingsHandlerTests : IDisposable
 
         var created = await _testDb.Db.UserSettings.FirstOrDefaultAsync(s => s.UserId == _userId);
         Assert.NotNull(created);
+        Assert.Equal(60, created.BellVolume);
     }
 }
